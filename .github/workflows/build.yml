@@ -1,0 +1,876 @@
+
+name: Build Notes APK
+
+on:
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notes-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Generate and build Notes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Generate Android project
+        shell: bash
+        run: |
+          mkdir -p app/src/main/java/com/wrm1ks/notes
+          mkdir -p app/src/main/res/values
+
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Notes"
+          include(":app")
+          EOF
+
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+          }
+          EOF
+
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.wrm1ks.notes"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.wrm1ks.notes"
+                  minSdk = 23
+                  targetSdk = 35
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildFeatures {
+                  compose = true
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-tooling-preview")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+          }
+          EOF
+
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources>
+              <string name="app_name">Заметки</string>
+          </resources>
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
+                  android:usesCleartextTraffic="false">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+
+                  <receiver
+                      android:name=".ReminderReceiver"
+                      android:exported="false"/>
+
+                  <receiver
+                      android:name=".BootReceiver"
+                      android:enabled="true"
+                      android:exported="false">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                      </intent-filter>
+                  </receiver>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/wrm1ks/notes/MainActivity.kt <<'EOF'
+          package com.wrm1ks.notes
+
+          import android.app.*
+          import android.content.*
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.*
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.*
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.util.Calendar
+
+          data class Note(
+              val id: String,
+              val title: String,
+              val body: String,
+              val category: String,
+              val color: Int,
+              val pinned: Boolean = false,
+              val archived: Boolean = false,
+              val trashed: Boolean = false,
+              val reminder: Long = 0L,
+              val repeat: String = "Нет"
+          )
+
+          object NotesStore {
+              private const val FILE = "notes_data"
+
+              fun load(context: Context): List<Note> {
+                  return try {
+                      val raw = context.getSharedPreferences(FILE, 0)
+                          .getString("items", "[]") ?: "[]"
+                      val array = JSONArray(raw)
+                      (0 until array.length()).map { i ->
+                          val o = array.getJSONObject(i)
+                          Note(
+                              id = o.optString("id"),
+                              title = o.optString("title"),
+                              body = o.optString("body"),
+                              category = o.optString("category"),
+                              color = o.optInt("color", 0),
+                              pinned = o.optBoolean("pinned"),
+                              archived = o.optBoolean("archived"),
+                              trashed = o.optBoolean("trashed"),
+                              reminder = o.optLong("reminder"),
+                              repeat = o.optString("repeat", "Нет")
+                          )
+                      }
+                  } catch (_: Exception) {
+                      emptyList()
+                  }
+              }
+
+              fun save(context: Context, notes: List<Note>) {
+                  val array = JSONArray()
+                  notes.forEach { n ->
+                      array.put(JSONObject().apply {
+                          put("id", n.id)
+                          put("title", n.title)
+                          put("body", n.body)
+                          put("category", n.category)
+                          put("color", n.color)
+                          put("pinned", n.pinned)
+                          put("archived", n.archived)
+                          put("trashed", n.trashed)
+                          put("reminder", n.reminder)
+                          put("repeat", n.repeat)
+                      })
+                  }
+                  context.getSharedPreferences(FILE, 0).edit()
+                      .putString("items", array.toString()).apply()
+              }
+
+              fun prefs(context: Context) =
+                  context.getSharedPreferences(FILE, 0)
+          }
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  createChannel(this)
+                  setContent { NotesApp() }
+              }
+          }
+
+          fun createChannel(context: Context) {
+              val manager = context.getSystemService(NotificationManager::class.java)
+              manager.createNotificationChannel(
+                  NotificationChannel(
+                      "notes_reminders",
+                      "Напоминания",
+                      NotificationManager.IMPORTANCE_HIGH
+                  )
+              )
+          }
+
+          fun scheduleReminder(context: Context, note: Note) {
+              if (note.reminder <= System.currentTimeMillis()) return
+              val intent = Intent(context, ReminderReceiver::class.java)
+                  .putExtra("id", note.id)
+              val pending = PendingIntent.getBroadcast(
+                  context,
+                  note.id.hashCode(),
+                  intent,
+                  PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+              )
+              val alarm = context.getSystemService(AlarmManager::class.java)
+              alarm.setAndAllowWhileIdle(
+                  AlarmManager.RTC_WAKEUP,
+                  note.reminder,
+                  pending
+              )
+          }
+
+          fun cancelReminder(context: Context, note: Note) {
+              val intent = Intent(context, ReminderReceiver::class.java)
+                  .putExtra("id", note.id)
+              val pending = PendingIntent.getBroadcast(
+                  context,
+                  note.id.hashCode(),
+                  intent,
+                  PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+              )
+              context.getSystemService(AlarmManager::class.java)
+                  .cancel(pending)
+          }
+
+          class ReminderReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val id = intent.getStringExtra("id") ?: return
+                  val notes = NotesStore.load(context).toMutableList()
+                  val index = notes.indexOfFirst { it.id == id }
+                  if (index < 0) return
+
+                  val note = notes[index]
+                  if (note.trashed || note.reminder == 0L) return
+
+                  createChannel(context)
+
+                  val notification = Notification.Builder(context, "notes_reminders")
+                      .setSmallIcon(android.R.drawable.ic_dialog_info)
+                      .setContentTitle(
+                          if (note.title.isBlank()) "Напоминание" else note.title
+                      )
+                      .setContentText(note.body.ifBlank { "Пора открыть заметку" })
+                      .setAutoCancel(true)
+                      .build()
+
+                  context.getSystemService(NotificationManager::class.java)
+                      .notify(id.hashCode(), notification)
+
+                  val next = when (note.repeat) {
+                      "Ежедневно" -> note.reminder + 24L * 60 * 60 * 1000
+                      "Еженедельно" -> note.reminder + 7L * 24 * 60 * 60 * 1000
+                      else -> 0L
+                  }
+
+                  notes[index] = note.copy(reminder = next)
+                  NotesStore.save(context, notes)
+
+                  if (next > 0) scheduleReminder(context, notes[index])
+              }
+          }
+
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+                  NotesStore.load(context).filter {
+                      it.reminder > System.currentTimeMillis() && !it.trashed
+                  }.forEach { scheduleReminder(context, it) }
+              }
+          }
+
+          @OptIn(ExperimentalMaterial3Api::class)
+          @Composable
+          fun NotesApp() {
+              val context = LocalContext.current
+              var notes by remember { mutableStateOf(NotesStore.load(context)) }
+              var search by remember { mutableStateOf("") }
+              var filter by remember { mutableStateOf("Все") }
+              var editing by remember { mutableStateOf<Note?>(null) }
+              var showEditor by remember { mutableStateOf(false) }
+              var showSettings by remember { mutableStateOf(false) }
+              var dark by remember {
+                  mutableStateOf(
+                      NotesStore.prefs(context).getBoolean("dark", false)
+                  )
+              }
+
+              val permission = rememberLauncherForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { }
+
+              fun update(list: List<Note>) {
+                  notes = list
+                  NotesStore.save(context, list)
+              }
+
+              val visible = notes
+                  .filter {
+                      when (filter) {
+                          "Архив" -> it.archived && !it.trashed
+                          "Корзина" -> it.trashed
+                          else -> !it.archived && !it.trashed
+                      }
+                  }
+                  .filter {
+                      it.title.contains(search, true) ||
+                          it.body.contains(search, true) ||
+                          it.category.contains(search, true)
+                  }
+                  .sortedByDescending { it.pinned }
+
+              MaterialTheme(
+                  colorScheme = if (dark) darkColorScheme() else lightColorScheme()
+              ) {
+                  Scaffold(
+                      topBar = {
+                          TopAppBar(
+                              title = {
+                                  Column {
+                                      Text("Заметки", fontWeight = FontWeight.Bold)
+                                      Text(
+                                          when (filter) {
+                                              "Архив" -> "Архив"
+                                              "Корзина" -> "Корзина"
+                                              else -> "Твои записи"
+                                          },
+                                          fontSize = 12.sp,
+                                          color = MaterialTheme.colorScheme.onSurfaceVariant
+                                      )
+                                  }
+                              },
+                              actions = {
+                                  IconButton(onClick = { showSettings = true }) {
+                                      Icon(Icons.Default.Settings, "Настройки")
+                                  }
+                              }
+                          )
+                      },
+                      floatingActionButton = {
+                          if (filter != "Корзина") {
+                              FloatingActionButton(
+                                  onClick = {
+                                      editing = null
+                                      showEditor = true
+                                  }
+                              ) {
+                                  Icon(Icons.Default.Add, "Создать")
+                              }
+                          }
+                      }
+                  ) { padding ->
+                      Column(
+                          Modifier.fillMaxSize()
+                              .padding(padding)
+                              .padding(horizontal = 16.dp)
+                      ) {
+                          OutlinedTextField(
+                              value = search,
+                              onValueChange = { search = it },
+                              modifier = Modifier.fillMaxWidth(),
+                              placeholder = { Text("Поиск заметок") },
+                              leadingIcon = {
+                                  Icon(Icons.Default.Search, null)
+                              },
+                              singleLine = true,
+                              shape = RoundedCornerShape(18.dp)
+                          )
+
+                          Spacer(Modifier.height(12.dp))
+
+                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              listOf("Все", "Архив", "Корзина").forEach { item ->
+                                  FilterChip(
+                                      selected = filter == item,
+                                      onClick = { filter = item },
+                                      label = { Text(item) }
+                                  )
+                              }
+                          }
+
+                          Spacer(Modifier.height(12.dp))
+
+                          if (visible.isEmpty()) {
+                              Box(
+                                  Modifier.fillMaxSize(),
+                                  contentAlignment = Alignment.Center
+                              ) {
+                                  Text(
+                                      if (search.isNotBlank()) "Ничего не найдено"
+                                      else "Здесь пока пусто",
+                                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                                  )
+                              }
+                          } else {
+                              LazyColumn(
+                                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                                  contentPadding = PaddingValues(bottom = 90.dp)
+                              ) {
+                                  items(visible, key = { it.id }) { note ->
+                                      NoteCard(
+                                          note = note,
+                                          onOpen = {
+                                              editing = note
+                                              showEditor = true
+                                          },
+                                          onPin = {
+                                              update(notes.map {
+                                                  if (it.id == note.id)
+                                                      it.copy(pinned = !it.pinned)
+                                                  else it
+                                              })
+                                          },
+                                          onArchive = {
+                                              update(notes.map {
+                                                  if (it.id == note.id)
+                                                      it.copy(archived = !it.archived)
+                                                  else it
+                                              })
+                                          },
+                                          onDelete = {
+                                              if (filter == "Корзина") {
+                                                  update(notes.filterNot { it.id == note.id })
+                                              } else {
+                                                  update(notes.map {
+                                                      if (it.id == note.id)
+                                                          it.copy(trashed = true)
+                                                      else it
+                                                  })
+                                              }
+                                          },
+                                          onRestore = {
+                                              update(notes.map {
+                                                  if (it.id == note.id)
+                                                      it.copy(trashed = false, archived = false)
+                                                  else it
+                                              })
+                                          },
+                                          inTrash = filter == "Корзина"
+                                      )
+                                  }
+                              }
+                          }
+                      }
+                  }
+
+                  if (showEditor) {
+                      NoteEditor(
+                          initial = editing,
+                          onDismiss = { showEditor = false },
+                          onSave = { note ->
+                              val old = notes.find { it.id == note.id }
+                              if (old != null && old.reminder != note.reminder) {
+                                  cancelReminder(context, old)
+                              }
+                              val updated = if (old == null) {
+                                  notes + note
+                              } else {
+                                  notes.map { if (it.id == note.id) note else it }
+                              }
+                              update(updated)
+                              if (note.reminder > System.currentTimeMillis()) {
+                                  scheduleReminder(context, note)
+                                  if (android.os.Build.VERSION.SDK_INT >= 33) {
+                                      permission.launch(
+                                          android.Manifest.permission.POST_NOTIFICATIONS
+                                      )
+                                  }
+                              }
+                              showEditor = false
+                          }
+                      )
+                  }
+
+                  if (showSettings) {
+                      AlertDialog(
+                          onDismissRequest = { showSettings = false },
+                          title = { Text("Настройки") },
+                          text = {
+                              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                  Text("Оформление", fontWeight = FontWeight.Bold)
+                                  listOf(
+                                      "Светлая" to false,
+                                      "Тёмная" to true
+                                  ).forEach { (name, value) ->
+                                      Row(
+                                          Modifier.fillMaxWidth()
+                                              .clickable {
+                                                  dark = value
+                                                  NotesStore.prefs(context).edit()
+                                                      .putBoolean("dark", value).apply()
+                                              }
+                                              .padding(8.dp),
+                                          verticalAlignment = Alignment.CenterVertically
+                                      ) {
+                                          RadioButton(
+                                              selected = dark == value,
+                                              onClick = {
+                                                  dark = value
+                                                  NotesStore.prefs(context).edit()
+                                                      .putBoolean("dark", value).apply()
+                                              }
+                                          )
+                                          Text(name)
+                                      }
+                                  }
+                                  Text(
+                                      "Заметки хранятся на устройстве. " +
+                                          "Приложение работает без интернета.",
+                                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                                  )
+                                  Text("Версия 1.0")
+                              }
+                          },
+                          confirmButton = {
+                              TextButton(onClick = { showSettings = false }) {
+                                  Text("Готово")
+                              }
+                          }
+                      )
+                  }
+              }
+          }
+
+          @Composable
+          fun NoteCard(
+              note: Note,
+              onOpen: () -> Unit,
+              onPin: () -> Unit,
+              onArchive: () -> Unit,
+              onDelete: () -> Unit,
+              onRestore: () -> Unit,
+              inTrash: Boolean
+          ) {
+              val colors = listOf(
+                  Color(0xFFFFF0C2),
+                  Color(0xFFDDF4E4),
+                  Color(0xFFDDEBFF),
+                  Color(0xFFF2DFFF),
+                  Color(0xFFFFDFE4)
+              )
+              val bg = colors[note.color.coerceIn(0, colors.lastIndex)]
+
+              Card(
+                  modifier = Modifier.fillMaxWidth().clickable { onOpen() },
+                  shape = RoundedCornerShape(20.dp),
+                  colors = CardDefaults.cardColors(
+                      containerColor = if (MaterialTheme.colorScheme.surface ==
+                          Color.White) bg else MaterialTheme.colorScheme.surfaceVariant
+                  )
+              ) {
+                  Column(Modifier.padding(16.dp)) {
+                      Row(verticalAlignment = Alignment.CenterVertically) {
+                          Text(
+                              note.title.ifBlank { "Без названия" },
+                              modifier = Modifier.weight(1f),
+                              fontWeight = FontWeight.Bold,
+                              fontSize = 17.sp
+                          )
+                          if (note.pinned && !inTrash) {
+                              Icon(Icons.Default.PushPin, "Закреплено")
+                          }
+                      }
+
+                      if (note.body.isNotBlank()) {
+                          Spacer(Modifier.height(6.dp))
+                          Text(
+                              note.body,
+                              maxLines = 4,
+                              color = Color(0xFF555555)
+                          )
+                      }
+
+                      Spacer(Modifier.height(8.dp))
+
+                      Row(verticalAlignment = Alignment.CenterVertically) {
+                          Text(
+                              note.category.ifBlank { "Без категории" },
+                              fontSize = 12.sp,
+                              color = Color(0xFF555555),
+                              modifier = Modifier.weight(1f)
+                          )
+                          if (note.reminder > 0) {
+                              Icon(
+                                  Icons.Default.Notifications,
+                                  contentDescription = "Напоминание",
+                                  modifier = Modifier.size(18.dp)
+                              )
+                          }
+                      }
+
+                      Row(
+                          Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.End
+                      ) {
+                          if (inTrash) {
+                              IconButton(onClick = onRestore) {
+                                  Icon(Icons.Default.Restore, "Восстановить")
+                              }
+                          } else {
+                              IconButton(onClick = onPin) {
+                                  Icon(Icons.Default.PushPin, "Закрепить")
+                              }
+                              IconButton(onClick = onArchive) {
+                                  Icon(Icons.Default.Archive, "Архив")
+                              }
+                          }
+                          IconButton(onClick = onDelete) {
+                              Icon(
+                                  Icons.Default.Delete,
+                                  if (inTrash) "Удалить навсегда" else "В корзину"
+                              )
+                          }
+                      }
+                  }
+              }
+          }
+
+          @Composable
+          fun NoteEditor(
+              initial: Note?,
+              onDismiss: () -> Unit,
+              onSave: (Note) -> Unit
+          ) {
+              val context = LocalContext.current
+              var title by remember { mutableStateOf(initial?.title ?: "") }
+              var body by remember { mutableStateOf(initial?.body ?: "") }
+              var category by remember {
+                  mutableStateOf(initial?.category ?: "Личное")
+              }
+              var color by remember { mutableIntStateOf(initial?.color ?: 0) }
+              var reminder by remember { mutableLongStateOf(initial?.reminder ?: 0L) }
+              var repeat by remember {
+                  mutableStateOf(initial?.repeat ?: "Нет")
+              }
+
+              AlertDialog(
+                  onDismissRequest = onDismiss,
+                  title = {
+                      Text(if (initial == null) "Новая заметка" else "Редактирование")
+                  },
+                  text = {
+                      Column(
+                          Modifier.verticalScroll(rememberScrollState()),
+                          verticalArrangement = Arrangement.spacedBy(10.dp)
+                      ) {
+                          OutlinedTextField(
+                              value = title,
+                              onValueChange = { title = it },
+                              label = { Text("Заголовок") },
+                              singleLine = true
+                          )
+                          OutlinedTextField(
+                              value = body,
+                              onValueChange = { body = it },
+                              label = { Text("Текст заметки") },
+                              minLines = 4
+                          )
+                          OutlinedTextField(
+                              value = category,
+                              onValueChange = { category = it },
+                              label = { Text("Категория") },
+                              singleLine = true
+                          )
+
+                          Text("Цвет карточки", fontWeight = FontWeight.Bold)
+                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                              val colors = listOf(
+                                  Color(0xFFFFF0C2),
+                                  Color(0xFFDDF4E4),
+                                  Color(0xFFDDEBFF),
+                                  Color(0xFFF2DFFF),
+                                  Color(0xFFFFDFE4)
+                              )
+                              colors.forEachIndexed { index, c ->
+                                  Box(
+                                      Modifier.size(32.dp)
+                                          .background(c, RoundedCornerShape(10.dp))
+                                          .border(
+                                              if (color == index) 3.dp else 1.dp,
+                                              if (color == index) MaterialTheme.colorScheme.primary
+                                              else Color.Gray,
+                                              RoundedCornerShape(10.dp)
+                                          )
+                                          .clickable { color = index }
+                                  )
+                              }
+                          }
+
+                          OutlinedButton(
+                              onClick = {
+                                  val now = Calendar.getInstance()
+                                  DatePickerDialog(
+                                      context,
+                                      { _, year, month, day ->
+                                          val selected = Calendar.getInstance().apply {
+                                              set(year, month, day)
+                                          }
+                                          TimePickerDialog(
+                                              context,
+                                              { _, hour, minute ->
+                                                  selected.set(Calendar.HOUR_OF_DAY, hour)
+                                                  selected.set(Calendar.MINUTE, minute)
+                                                  selected.set(Calendar.SECOND, 0)
+                                                  reminder = selected.timeInMillis
+                                              },
+                                              now.get(Calendar.HOUR_OF_DAY),
+                                              now.get(Calendar.MINUTE),
+                                              true
+                                          ).show()
+                                      },
+                                      now.get(Calendar.YEAR),
+                                      now.get(Calendar.MONTH),
+                                      now.get(Calendar.DAY_OF_MONTH)
+                                  ).show()
+                              },
+                              modifier = Modifier.fillMaxWidth()
+                          ) {
+                              Icon(Icons.Default.Notifications, null)
+                              Spacer(Modifier.width(8.dp))
+                              Text(
+                                  if (reminder == 0L) "Добавить напоминание"
+                                  else "Изменить напоминание"
+                              )
+                          }
+
+                          if (reminder > 0) {
+                              Text(
+                                  java.text.SimpleDateFormat(
+                                      "dd.MM.yyyy HH:mm",
+                                      java.util.Locale.getDefault()
+                                  ).format(java.util.Date(reminder))
+                              )
+                              Row(verticalAlignment = Alignment.CenterVertically) {
+                                  Text("Повтор:")
+                                  Spacer(Modifier.width(8.dp))
+                                  var expanded by remember { mutableStateOf(false) }
+                                  Box {
+                                      TextButton(onClick = { expanded = true }) {
+                                          Text(repeat)
+                                      }
+                                      DropdownMenu(
+                                          expanded = expanded,
+                                          onDismissRequest = { expanded = false }
+                                      ) {
+                                          listOf("Нет", "Ежедневно", "Еженедельно")
+                                              .forEach {
+                                                  DropdownMenuItem(
+                                                      text = { Text(it) },
+                                                      onClick = {
+                                                          repeat = it
+                                                          expanded = false
+                                                      }
+                                                  )
+                                              }
+                                      }
+                                  }
+                              }
+                              TextButton(onClick = { reminder = 0L; repeat = "Нет" }) {
+                                  Text("Убрать напоминание")
+                              }
+                          }
+                      }
+                  },
+                  confirmButton = {
+                      TextButton(
+                          onClick = {
+                              val id = initial?.id ?: java.util.UUID.randomUUID().toString()
+                              onSave(
+                                  Note(
+                                      id = id,
+                                      title = title.trim(),
+                                      body = body,
+                                      category = category.trim(),
+                                      color = color,
+                                      pinned = initial?.pinned ?: false,
+                                      archived = initial?.archived ?: false,
+                                      trashed = initial?.trashed ?: false,
+                                      reminder = reminder,
+                                      repeat = repeat
+                                  )
+                              )
+                          }
+                      ) { Text("Сохранить") }
+                  },
+                  dismissButton = {
+                      TextButton(onClick = onDismiss) { Text("Отмена") }
+                  }
+              )
+          }
+          EOF
+
+      - name: Build APK
+        run: gradle --no-daemon --stacktrace assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Notes-APK
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
