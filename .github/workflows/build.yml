@@ -139,23 +139,14 @@ jobs:
               android:height="108dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-
-              <path
-                  android:fillColor="#FFFFFFFF"
+              <path android:fillColor="#FFFFFFFF"
                   android:pathData="M30,20h34l16,16v49c0,4 -3,7 -7,7H30c-4,0 -7,-3 -7,-7V27c0,-4 3,-7 7,-7z"/>
-
-              <path
-                  android:fillColor="#FFE9E2FF"
+              <path android:fillColor="#FFE9E2FF"
                   android:pathData="M64,20v13c0,3 2,5 5,5h11z"/>
-
-              <path
-                  android:fillColor="#FF6750A4"
+              <path android:fillColor="#FF6750A4"
                   android:pathData="M36,47h32v4H36zM36,59h32v4H36zM36,71h23v4H36z"/>
-
-              <path
-                  android:fillColor="#FFFFB86B"
+              <path android:fillColor="#FFFFB86B"
                   android:pathData="M72,65l8,8 -16,16 -9,2 2,-9z"/>
-
           </vector>
           EOF
 
@@ -165,27 +156,13 @@ jobs:
               android:height="48dp"
               android:viewportWidth="108"
               android:viewportHeight="108">
-
-              <path
-                  android:fillColor="#6750A4"
-                  android:pathData="M0,0h108v108h-108z"/>
-
-              <path
-                  android:fillColor="#FFFFFFFF"
+              <path android:fillColor="#6750A4" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#FFFFFFFF"
                   android:pathData="M30,20h34l16,16v49c0,4 -3,7 -7,7H30c-4,0 -7,-3 -7,-7V27c0,-4 3,-7 7,-7z"/>
-
-              <path
-                  android:fillColor="#FFE9E2FF"
-                  android:pathData="M64,20v13c0,3 2,5 5,5h11z"/>
-
-              <path
-                  android:fillColor="#FF6750A4"
+              <path android:fillColor="#FFE9E2FF" android:pathData="M64,20v13c0,3 2,5 5,5h11z"/>
+              <path android:fillColor="#FF6750A4"
                   android:pathData="M36,47h32v4H36zM36,59h32v4H36zM36,71h23v4H36z"/>
-
-              <path
-                  android:fillColor="#FFFFB86B"
-                  android:pathData="M72,65l8,8 -16,16 -9,2 2,-9z"/>
-
+              <path android:fillColor="#FFFFB86B" android:pathData="M72,65l8,8 -16,16 -9,2 2,-9z"/>
           </vector>
           EOF
 
@@ -205,7 +182,6 @@ jobs:
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
               <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -217,18 +193,14 @@ jobs:
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true">
+                  <activity android:name=".MainActivity" android:exported="true">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
                   </activity>
 
-                  <receiver
-                      android:name=".ReminderReceiver"
-                      android:exported="false"/>
+                  <receiver android:name=".ReminderReceiver" android:exported="false"/>
 
                   <receiver
                       android:name=".BootReceiver"
@@ -239,7 +211,6 @@ jobs:
                           <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                       </intent-filter>
                   </receiver>
-
               </application>
           </manifest>
           EOF
@@ -305,33 +276,23 @@ jobs:
           private const val TAG = "NotesReminder"
 
           private val accentPalette = listOf(
-              Color(0xFF6750A4),
-              Color(0xFF2563EB),
-              Color(0xFF008577),
-              Color(0xFF2E7D32),
-              Color(0xFFE07820),
-              Color(0xFFD9468F),
-              Color(0xFFCF4141),
-              Color(0xFF0086B3)
+              Color(0xFF6750A4), Color(0xFF2563EB),
+              Color(0xFF008577), Color(0xFF2E7D32),
+              Color(0xFFE07820), Color(0xFFD9468F),
+              Color(0xFFCF4141), Color(0xFF0086B3)
           )
 
           private val cardPalette = listOf(
-              Color(0xFFFFF0C2),
-              Color(0xFFDDF4E4),
-              Color(0xFFDDEBFF),
-              Color(0xFFF2DFFF),
+              Color(0xFFFFF0C2), Color(0xFFDDF4E4),
+              Color(0xFFDDEBFF), Color(0xFFF2DFFF),
               Color(0xFFFFDFE4)
           )
 
           private val tagPalette = listOf(
-              Color(0xFF6750A4),
-              Color(0xFF2563EB),
-              Color(0xFF008577),
-              Color(0xFF2E7D32),
-              Color(0xFFE07820),
-              Color(0xFFD9468F),
-              Color(0xFFCF4141),
-              Color(0xFF64748B)
+              Color(0xFF6750A4), Color(0xFF2563EB),
+              Color(0xFF008577), Color(0xFF2E7D32),
+              Color(0xFFE07820), Color(0xFFD9468F),
+              Color(0xFFCF4141), Color(0xFF64748B)
           )
 
           data class Note(
@@ -358,7 +319,6 @@ jobs:
                   return try {
                       val raw = prefs(context).getString("items", "[]") ?: "[]"
                       val array = JSONArray(raw)
-
                       (0 until array.length()).map { i ->
                           val o = array.getJSONObject(i)
                           Note(
@@ -375,14 +335,14 @@ jobs:
                               tagColor = o.optInt("tagColor", 0)
                           )
                       }
-                  } catch (_: Exception) {
+                  } catch (e: Exception) {
+                      Log.e(TAG, "Не удалось загрузить заметки", e)
                       emptyList()
                   }
               }
 
               fun save(context: Context, notes: List<Note>) {
                   val array = JSONArray()
-
                   notes.forEach { n ->
                       array.put(JSONObject().apply {
                           put("id", n.id)
@@ -398,10 +358,7 @@ jobs:
                           put("tagColor", n.tagColor)
                       })
                   }
-
-                  prefs(context).edit()
-                      .putString("items", array.toString())
-                      .apply()
+                  prefs(context).edit().putString("items", array.toString()).apply()
               }
           }
 
@@ -414,33 +371,24 @@ jobs:
                   ).apply {
                       description = "Напоминания из приложения Заметки"
                   }
-
                   context.getSystemService(NotificationManager::class.java)
                       .createNotificationChannel(channel)
               }
           }
 
-          fun reminderPendingIntent(
-              context: Context,
-              note: Note
-          ): PendingIntent {
+          fun reminderPendingIntent(context: Context, note: Note): PendingIntent {
               val intent = Intent(context, ReminderReceiver::class.java)
                   .putExtra("id", note.id)
-
               return PendingIntent.getBroadcast(
                   context,
                   note.id.hashCode(),
                   intent,
-                  PendingIntent.FLAG_UPDATE_CURRENT or
-                      PendingIntent.FLAG_IMMUTABLE
+                  PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
               )
           }
 
           fun hasExactAlarmPermission(context: Context): Boolean {
-              if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                  return true
-              }
-
+              if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
               val alarm = context.getSystemService(AlarmManager::class.java)
               return alarm.canScheduleExactAlarms()
           }
@@ -449,11 +397,7 @@ jobs:
               val now = System.currentTimeMillis()
 
               if (note.reminder <= now) {
-                  Log.w(
-                      TAG,
-                      "Не запланировано: время уже прошло. " +
-                          "id=${note.id}, target=${note.reminder}, now=$now"
-                  )
+                  Log.w(TAG, "Не запланировано: время прошло. id=${note.id}, target=${note.reminder}, now=$now")
                   return false
               }
 
@@ -463,10 +407,7 @@ jobs:
               }
 
               if (!hasExactAlarmPermission(context)) {
-                  Log.e(
-                      TAG,
-                      "Нет разрешения на точные будильники. id=${note.id}"
-                  )
+                  Log.e(TAG, "Нет разрешения на точные будильники. id=${note.id}")
                   return false
               }
 
@@ -479,28 +420,17 @@ jobs:
                       note.reminder,
                       pendingIntent
                   )
-
                   Log.i(
                       TAG,
-                      "Напоминание запланировано. id=${note.id}, " +
-                          "target=${note.reminder}, now=$now, " +
-                          "delayMs=${note.reminder - now}"
+                      "Запланировано. id=${note.id}, target=${note.reminder}, " +
+                          "now=$now, delayMs=${note.reminder - now}"
                   )
-
                   true
               } catch (e: SecurityException) {
-                  Log.e(
-                      TAG,
-                      "SecurityException при постановке напоминания. id=${note.id}",
-                      e
-                  )
+                  Log.e(TAG, "SecurityException при установке будильника. id=${note.id}", e)
                   false
               } catch (e: Exception) {
-                  Log.e(
-                      TAG,
-                      "Ошибка постановки напоминания. id=${note.id}",
-                      e
-                  )
+                  Log.e(TAG, "Ошибка установки будильника. id=${note.id}", e)
                   false
               }
           }
@@ -508,33 +438,102 @@ jobs:
           fun cancelReminder(context: Context, note: Note) {
               val alarm = context.getSystemService(AlarmManager::class.java)
               alarm.cancel(reminderPendingIntent(context, note))
-
               Log.i(TAG, "Напоминание отменено. id=${note.id}")
           }
 
-          fun restoreReminders(context: Context) {
-              val notes = NotesStore.load(context)
-                  .filter {
-                      it.reminder > System.currentTimeMillis() &&
-                          !it.trashed
+          // Вычисляет ближайший будущий повтор, сохраняя местное время и учитывая DST.
+          fun calculateNextReminder(note: Note, now: Long): Long {
+              if (note.repeat != "Ежедневно" && note.repeat != "Еженедельно") {
+                  return 0L
+              }
+
+              if (note.reminder <= 0L) return 0L
+
+              val calendar = Calendar.getInstance().apply {
+                  timeInMillis = note.reminder
+              }
+
+              val field: Int
+              val interval: Long
+
+              when (note.repeat) {
+                  "Ежедневно" -> {
+                      field = Calendar.DAY_OF_YEAR
+                      interval = 24L * 60L * 60L * 1000L
                   }
+                  "Еженедельно" -> {
+                      field = Calendar.WEEK_OF_YEAR
+                      interval = 7L * 24L * 60L * 60L * 1000L
+                  }
+                  else -> return 0L
+              }
 
-              Log.i(TAG, "Восстановление напоминаний. Количество=${notes.size}")
+              // Сначала пропускаем большую часть прошедших интервалов.
+              if (calendar.timeInMillis <= now) {
+                  val missed = ((now - calendar.timeInMillis) / interval)
+                      .coerceAtLeast(0L)
+                  val safeSteps = missed.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                  if (safeSteps > 0) calendar.add(field, safeSteps)
+              }
 
-              notes.forEach { scheduleReminder(context, it) }
+              // Проверка циклом нужна из-за переходов на летнее/зимнее время.
+              while (calendar.timeInMillis <= now) {
+                  calendar.add(field, 1)
+              }
+
+              return calendar.timeInMillis
+          }
+
+          fun restoreReminders(context: Context) {
+              val now = System.currentTimeMillis()
+              val original = NotesStore.load(context)
+
+              val updated = original.map { note ->
+                  if (note.trashed || note.reminder <= 0L || note.reminder > now) {
+                      note
+                  } else {
+                      when (note.repeat) {
+                          "Ежедневно", "Еженедельно" -> {
+                              val next = calculateNextReminder(note, now)
+                              Log.i(
+                                  TAG,
+                                  "Пропущенный повтор перенесён. id=${note.id}, " +
+                                      "old=${note.reminder}, next=$next"
+                              )
+                              note.copy(reminder = next)
+                          }
+                          else -> {
+                              Log.i(
+                                  TAG,
+                                  "Одноразовое просроченное напоминание очищено. id=${note.id}"
+                              )
+                              note.copy(reminder = 0L, repeat = "Нет")
+                          }
+                      }
+                  }
+              }
+
+              if (updated != original) {
+                  NotesStore.save(context, updated)
+              }
+
+              val active = updated.filter {
+                  !it.trashed && it.reminder > now
+              }
+
+              Log.i(TAG, "Восстановление напоминаний. Активных=${active.size}")
+
+              active.forEach { note ->
+                  scheduleReminder(context, note)
+              }
           }
 
           class MainActivity : ComponentActivity() {
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-
                   createChannel(this)
                   restoreReminders(this)
-
-                  setContent {
-                      NotesApp()
-                  }
+                  setContent { NotesApp() }
               }
 
               override fun onResume() {
@@ -547,12 +546,14 @@ jobs:
                       !hasExactAlarmPermission(this)
                   ) {
                       try {
-                          val intent = Intent(
-                              Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                              Uri.parse("package:$packageName")
+                          startActivity(
+                              Intent(
+                                  Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                  Uri.parse("package:$packageName")
+                              )
                           )
-                          startActivity(intent)
-                      } catch (_: Exception) {
+                      } catch (e: Exception) {
+                          Log.e(TAG, "Не удалось открыть настройки точных будильников", e)
                           try {
                               startActivity(
                                   Intent(
@@ -560,7 +561,8 @@ jobs:
                                       Uri.parse("package:$packageName")
                                   )
                               )
-                          } catch (_: Exception) {
+                          } catch (inner: Exception) {
+                              Log.e(TAG, "Не удалось открыть настройки приложения", inner)
                           }
                       }
                   }
@@ -573,7 +575,7 @@ jobs:
                   val id = intent.getStringExtra("id")
 
                   if (id == null) {
-                      Log.e(TAG, "Receiver вызван без id заметки. firedAt=$firedAt")
+                      Log.e(TAG, "Receiver вызван без id. firedAt=$firedAt")
                       return
                   }
 
@@ -581,26 +583,18 @@ jobs:
                   val index = notes.indexOfFirst { it.id == id }
 
                   if (index < 0) {
-                      Log.e(
-                          TAG,
-                          "Receiver не нашёл заметку. id=$id, firedAt=$firedAt"
-                      )
+                      Log.e(TAG, "Заметка не найдена. id=$id, firedAt=$firedAt")
                       return
                   }
 
                   val note = notes[index]
 
                   if (note.trashed || note.reminder == 0L) {
-                      Log.w(
-                          TAG,
-                          "Receiver пропустил заметку: она в корзине " +
-                              "или напоминание отключено. id=$id"
-                      )
+                      Log.w(TAG, "Заметка в корзине или напоминание отключено. id=$id")
                       return
                   }
 
                   val lateness = firedAt - note.reminder
-
                   Log.i(
                       TAG,
                       "RECEIVER FIRED. id=$id, target=${note.reminder}, " +
@@ -610,47 +604,38 @@ jobs:
 
                   createChannel(context)
 
-                  val allowed =
-                      Build.VERSION.SDK_INT < 33 ||
-                          context.checkSelfPermission(
-                              Manifest.permission.POST_NOTIFICATIONS
-                          ) == PackageManager.PERMISSION_GRANTED
+                  val allowed = Build.VERSION.SDK_INT < 33 ||
+                      context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                      PackageManager.PERMISSION_GRANTED
 
-                  Log.i(
-                      TAG,
-                      "Проверка разрешения уведомлений. id=$id, allowed=$allowed"
-                  )
+                  Log.i(TAG, "Разрешение уведомлений. id=$id, allowed=$allowed")
 
                   if (allowed) {
-                      val openIntent = Intent(
-                          context,
-                          MainActivity::class.java
-                      ).apply {
-                          flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                              Intent.FLAG_ACTIVITY_CLEAR_TOP
+                      val openIntent = Intent(context, MainActivity::class.java).apply {
+                          flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                       }
 
                       val contentPendingIntent = PendingIntent.getActivity(
                           context,
                           note.id.hashCode(),
                           openIntent,
-                          PendingIntent.FLAG_UPDATE_CURRENT or
-                              PendingIntent.FLAG_IMMUTABLE
+                          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                       )
 
-                      val notification = Notification.Builder(
-                          context,
-                          CHANNEL_ID
-                      )
+                      // Для Android ниже 8.0 используется старый конструктор Notification.Builder.
+                      val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                          Notification.Builder(context, CHANNEL_ID)
+                      } else {
+                          @Suppress("DEPRECATION")
+                          Notification.Builder(context).apply {
+                              setPriority(Notification.PRIORITY_HIGH)
+                          }
+                      }
+
+                      val notification = builder
                           .setSmallIcon(android.R.drawable.ic_dialog_info)
-                          .setContentTitle(
-                              note.title.ifBlank { "Напоминание" }
-                          )
-                          .setContentText(
-                              note.body.ifBlank {
-                                  "Пора открыть заметку"
-                              }
-                          )
+                          .setContentTitle(note.title.ifBlank { "Напоминание" })
+                          .setContentText(note.body.ifBlank { "Пора открыть заметку" })
                           .setContentIntent(contentPendingIntent)
                           .setAutoCancel(true)
                           .build()
@@ -658,49 +643,20 @@ jobs:
                       try {
                           context.getSystemService(NotificationManager::class.java)
                               .notify(id.hashCode(), notification)
-
-                          Log.i(
-                              TAG,
-                              "Уведомление отправлено системе. id=$id, " +
-                                  "firedAt=$firedAt"
-                          )
+                          Log.i(TAG, "Уведомление передано системе. id=$id, firedAt=$firedAt")
                       } catch (e: Exception) {
-                          Log.e(
-                              TAG,
-                              "Ошибка отправки уведомления. id=$id",
-                              e
-                          )
+                          Log.e(TAG, "Ошибка отправки уведомления. id=$id", e)
                       }
                   } else {
-                      Log.e(
-                          TAG,
-                          "Уведомление не отправлено: нет разрешения. id=$id"
-                      )
+                      Log.e(TAG, "Нет разрешения на уведомления. id=$id")
                   }
 
-                  val next = when (note.repeat) {
-                      "Ежедневно" -> {
-                          Calendar.getInstance().apply {
-                              timeInMillis = note.reminder
-                              add(Calendar.DAY_OF_YEAR, 1)
-                          }.timeInMillis
-                      }
-                      "Еженедельно" -> {
-                          Calendar.getInstance().apply {
-                              timeInMillis = note.reminder
-                              add(Calendar.WEEK_OF_YEAR, 1)
-                          }.timeInMillis
-                      }
-                      else -> 0L
-                  }
+                  val next = calculateNextReminder(note, firedAt)
 
                   notes[index] = note.copy(reminder = next)
                   NotesStore.save(context, notes)
 
-                  Log.i(
-                      TAG,
-                      "Повтор напоминания обработан. id=$id, next=$next"
-                  )
+                  Log.i(TAG, "Повтор обработан. id=$id, next=$next")
 
                   if (next > System.currentTimeMillis()) {
                       scheduleReminder(context, notes[index])
@@ -714,10 +670,7 @@ jobs:
                       intent.action == Intent.ACTION_BOOT_COMPLETED ||
                       intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
                   ) {
-                      Log.i(
-                          TAG,
-                          "Получено событие восстановления: ${intent.action}"
-                      )
+                      Log.i(TAG, "Событие восстановления: ${intent.action}")
                       restoreReminders(context)
                   }
               }
@@ -727,29 +680,18 @@ jobs:
           @Composable
           fun NotesApp() {
               val context = LocalContext.current
-
-              var notes by remember {
-                  mutableStateOf(NotesStore.load(context))
-              }
-
+              var notes by remember { mutableStateOf(NotesStore.load(context)) }
               var search by remember { mutableStateOf("") }
               var filter by remember { mutableStateOf("Все") }
               var editing by remember { mutableStateOf<Note?>(null) }
               var showEditor by remember { mutableStateOf(false) }
               var showSettings by remember { mutableStateOf(false) }
-
               var dark by remember {
-                  mutableStateOf(
-                      NotesStore.prefs(context).getBoolean("dark", false)
-                  )
+                  mutableStateOf(NotesStore.prefs(context).getBoolean("dark", false))
               }
-
               var accent by remember {
-                  mutableIntStateOf(
-                      NotesStore.prefs(context).getInt("accent", 0)
-                  )
+                  mutableIntStateOf(NotesStore.prefs(context).getInt("accent", 0))
               }
-
               var showAlarmHelp by remember {
                   mutableStateOf(
                       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -760,9 +702,7 @@ jobs:
               val permission = rememberLauncherForActivityResult(
                   ActivityResultContracts.RequestPermission()
               ) { granted ->
-                  if (!granted) {
-                      showAlarmHelp = true
-                  }
+                  if (!granted) showAlarmHelp = true
               }
 
               fun update(list: List<Note>) {
@@ -788,22 +728,11 @@ jobs:
                           .thenByDescending { it.id }
                   )
 
-              val primary = accentPalette[
-                  accent.coerceIn(0, accentPalette.lastIndex)
-              ]
-
+              val primary = accentPalette[accent.coerceIn(0, accentPalette.lastIndex)]
               val scheme = if (dark) {
-                  darkColorScheme(
-                      primary = primary,
-                      secondary = primary,
-                      tertiary = primary
-                  )
+                  darkColorScheme(primary = primary, secondary = primary, tertiary = primary)
               } else {
-                  lightColorScheme(
-                      primary = primary,
-                      secondary = primary,
-                      tertiary = primary
-                  )
+                  lightColorScheme(primary = primary, secondary = primary, tertiary = primary)
               }
 
               MaterialTheme(colorScheme = scheme) {
@@ -812,10 +741,7 @@ jobs:
                           TopAppBar(
                               title = {
                                   Column {
-                                      Text(
-                                          "Заметки",
-                                          fontWeight = FontWeight.Bold
-                                      )
+                                      Text("Заметки", fontWeight = FontWeight.Bold)
                                       Text(
                                           when (filter) {
                                               "Архив" -> "Архив"
@@ -823,19 +749,13 @@ jobs:
                                               else -> "Твои записи"
                                           },
                                           fontSize = 12.sp,
-                                          color = MaterialTheme.colorScheme
-                                              .onSurfaceVariant
+                                          color = MaterialTheme.colorScheme.onSurfaceVariant
                                       )
                                   }
                               },
                               actions = {
-                                  IconButton(
-                                      onClick = { showSettings = true }
-                                  ) {
-                                      Icon(
-                                          Icons.Default.Palette,
-                                          "Настройки оформления"
-                                      )
+                                  IconButton(onClick = { showSettings = true }) {
+                                      Icon(Icons.Default.Palette, "Настройки оформления")
                                   }
                               }
                           )
@@ -854,29 +774,21 @@ jobs:
                       }
                   ) { padding ->
                       Column(
-                          Modifier
-                              .fillMaxSize()
-                              .padding(padding)
-                              .padding(horizontal = 16.dp)
+                          Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)
                       ) {
                           OutlinedTextField(
                               value = search,
                               onValueChange = { search = it },
                               modifier = Modifier.fillMaxWidth(),
                               placeholder = { Text("Поиск заметок") },
-                              leadingIcon = {
-                                  Icon(Icons.Default.Search, null)
-                              },
+                              leadingIcon = { Icon(Icons.Default.Search, null) },
                               singleLine = true,
                               shape = RoundedCornerShape(18.dp)
                           )
 
                           Spacer(Modifier.height(12.dp))
 
-                          Row(
-                              horizontalArrangement =
-                                  Arrangement.spacedBy(8.dp)
-                          ) {
+                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                               listOf("Все", "Архив", "Корзина").forEach {
                                   FilterChip(
                                       selected = filter == it,
@@ -890,23 +802,16 @@ jobs:
 
                           if (visible.isEmpty()) {
                               Box(
-                                  Modifier
-                                      .fillMaxWidth()
-                                      .weight(1f),
+                                  Modifier.fillMaxWidth().weight(1f),
                                   contentAlignment = Alignment.Center
                               ) {
-                                  Column(
-                                      horizontalAlignment =
-                                          Alignment.CenterHorizontally
-                                  ) {
+                                  Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                       Icon(
-                                          if (filter == "Корзина")
-                                              Icons.Default.DeleteOutline
+                                          if (filter == "Корзина") Icons.Default.DeleteOutline
                                           else Icons.Default.StickyNote2,
                                           null,
                                           modifier = Modifier.size(48.dp),
-                                          tint = MaterialTheme.colorScheme
-                                              .onSurfaceVariant
+                                          tint = MaterialTheme.colorScheme.onSurfaceVariant
                                       )
                                       Spacer(Modifier.height(10.dp))
                                       Text(
@@ -915,35 +820,21 @@ jobs:
                                               "Корзина" -> "Корзина пуста"
                                               else -> "Пока нет заметок"
                                           },
-                                          color = MaterialTheme.colorScheme
-                                              .onSurfaceVariant
+                                          color = MaterialTheme.colorScheme.onSurfaceVariant
                                       )
                                   }
                               }
                           } else {
                               LazyColumn(
                                   modifier = Modifier.weight(1f),
-                                  verticalArrangement =
-                                      Arrangement.spacedBy(10.dp),
-                                  contentPadding = PaddingValues(
-                                      bottom = 90.dp,
-                                      top = 2.dp
-                                  )
+                                  verticalArrangement = Arrangement.spacedBy(10.dp),
+                                  contentPadding = PaddingValues(bottom = 90.dp, top = 2.dp)
                               ) {
-                                  items(
-                                      visible,
-                                      key = { it.id }
-                                  ) { note ->
+                                  items(visible, key = { it.id }) { note ->
                                       AnimatedVisibility(
                                           visible = true,
-                                          enter = fadeIn() +
-                                              slideInVertically {
-                                                  it / 5
-                                              },
-                                          exit = fadeOut() +
-                                              slideOutVertically {
-                                                  it / 5
-                                              }
+                                          enter = fadeIn() + slideInVertically { it / 5 },
+                                          exit = fadeOut() + slideOutVertically { it / 5 }
                                       ) {
                                           NoteCard(
                                               note = note,
@@ -953,62 +844,54 @@ jobs:
                                                   showEditor = true
                                               },
                                               onPin = {
-                                                  update(
-                                                      notes.map {
-                                                          if (it.id == note.id)
-                                                              it.copy(
-                                                                  pinned = !it.pinned
-                                                              )
-                                                          else it
-                                                      }
-                                                  )
+                                                  update(notes.map {
+                                                      if (it.id == note.id) it.copy(pinned = !it.pinned)
+                                                      else it
+                                                  })
                                               },
                                               onArchive = {
-                                                  update(
-                                                      notes.map {
-                                                          if (it.id == note.id)
-                                                              it.copy(
-                                                                  archived = !it.archived
-                                                              )
-                                                          else it
-                                                      }
-                                                  )
+                                                  update(notes.map {
+                                                      if (it.id == note.id) it.copy(archived = !it.archived)
+                                                      else it
+                                                  })
                                               },
                                               onDelete = {
                                                   if (filter == "Корзина") {
-                                                      cancelReminder(
-                                                          context,
-                                                          note
-                                                      )
-                                                      update(
-                                                          notes.filterNot {
-                                                              it.id == note.id
-                                                          }
-                                                      )
+                                                      cancelReminder(context, note)
+                                                      update(notes.filterNot { it.id == note.id })
                                                   } else {
-                                                      update(
-                                                          notes.map {
-                                                              if (it.id == note.id)
-                                                                  it.copy(
-                                                                      trashed = true,
-                                                                      archived = false
-                                                                  )
-                                                              else it
-                                                          }
-                                                      )
+                                                      update(notes.map {
+                                                          if (it.id == note.id) {
+                                                              it.copy(trashed = true, archived = false)
+                                                          } else it
+                                                      })
                                                       cancelReminder(context, note)
                                                   }
                                               },
                                               onRestore = {
-                                                  update(
-                                                      notes.map {
-                                                          if (it.id == note.id)
-                                                              it.copy(
-                                                                  trashed = false
-                                                              )
-                                                          else it
-                                                      }
-                                                  )
+                                                  val restored = notes.map {
+                                                      if (it.id == note.id) it.copy(trashed = false)
+                                                      else it
+                                                  }
+                                                  update(restored)
+                                                  val restoredNote = restored.firstOrNull {
+                                                      it.id == note.id
+                                                  }
+                                                  if (restoredNote != null &&
+                                                      restoredNote.reminder > System.currentTimeMillis()
+                                                  ) {
+                                                      val scheduled = scheduleReminder(context, restoredNote)
+                                                      Toast.makeText(
+                                                          context,
+                                                          if (scheduled) "Напоминание восстановлено"
+                                                          else "Не удалось восстановить напоминание",
+                                                          Toast.LENGTH_SHORT
+                                                      ).show()
+                                                  } else if (restoredNote != null &&
+                                                      restoredNote.reminder > 0L
+                                                  ) {
+                                                      restoreReminders(context)
+                                                  }
                                               }
                                           )
                                       }
@@ -1021,44 +904,28 @@ jobs:
                   if (showEditor) {
                       NoteEditor(
                           initial = editing,
-                          onDismiss = {
-                              showEditor = false
-                          },
+                          onDismiss = { showEditor = false },
                           onSave = { note ->
                               val old = editing
-                              if (old != null) {
-                                  cancelReminder(context, old)
-                              }
+                              if (old != null) cancelReminder(context, old)
 
                               val updated = if (old == null) {
                                   notes + note
                               } else {
-                                  notes.map {
-                                      if (it.id == note.id) note else it
-                                  }
+                                  notes.map { if (it.id == note.id) note else it }
                               }
 
                               update(updated)
 
-                              if (
-                                  note.reminder >
-                                  System.currentTimeMillis()
-                              ) {
+                              if (note.reminder > System.currentTimeMillis()) {
                                   val scheduled = scheduleReminder(context, note)
 
-                                  if (scheduled) {
-                                      Toast.makeText(
-                                          context,
-                                          "Напоминание запланировано",
-                                          Toast.LENGTH_SHORT
-                                      ).show()
-                                  } else {
-                                      Toast.makeText(
-                                          context,
-                                          "Не удалось запланировать напоминание",
-                                          Toast.LENGTH_LONG
-                                      ).show()
-                                  }
+                                  Toast.makeText(
+                                      context,
+                                      if (scheduled) "Напоминание запланировано"
+                                      else "Не удалось запланировать напоминание",
+                                      if (scheduled) Toast.LENGTH_SHORT else Toast.LENGTH_LONG
+                                  ).show()
 
                                   Log.i(
                                       TAG,
@@ -1068,13 +935,10 @@ jobs:
                                   )
 
                                   if (Build.VERSION.SDK_INT >= 33 &&
-                                      context.checkSelfPermission(
-                                          Manifest.permission.POST_NOTIFICATIONS
-                                      ) != PackageManager.PERMISSION_GRANTED
+                                      context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                                      PackageManager.PERMISSION_GRANTED
                                   ) {
-                                      permission.launch(
-                                          Manifest.permission.POST_NOTIFICATIONS
-                                      )
+                                      permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                                   }
 
                                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
@@ -1092,11 +956,9 @@ jobs:
                   if (showAlarmHelp) {
                       AlertDialog(
                           onDismissRequest = {
-                              // Не закрываем окно, пока обязательный доступ не выдан.
+                              // Не закрываем окно до проверки разрешения.
                           },
-                          title = {
-                              Text("Нужно разрешить точные будильники")
-                          },
+                          title = { Text("Нужно разрешить точные будильники") },
                           text = {
                               Text(
                                   "Для работы напоминаний приложению нужен доступ " +
@@ -1119,10 +981,8 @@ jobs:
                                   }
                               ) {
                                   Text(
-                                      if (hasExactAlarmPermission(context))
-                                          "Проверить доступ"
-                                      else
-                                          "Открыть настройки"
+                                      if (hasExactAlarmPermission(context)) "Проверить доступ"
+                                      else "Открыть настройки"
                                   )
                               }
                           }
@@ -1131,140 +991,79 @@ jobs:
 
                   if (showSettings) {
                       AlertDialog(
-                          onDismissRequest = {
-                              showSettings = false
-                          },
-                          title = {
-                              Text("Настройки оформления")
-                          },
+                          onDismissRequest = { showSettings = false },
+                          title = { Text("Настройки оформления") },
                           text = {
                               Column(
-                                  modifier = Modifier.verticalScroll(
-                                      rememberScrollState()
-                                  ),
-                                  verticalArrangement =
-                                      Arrangement.spacedBy(14.dp)
+                                  modifier = Modifier.verticalScroll(rememberScrollState()),
+                                  verticalArrangement = Arrangement.spacedBy(14.dp)
                               ) {
-                                  Text(
-                                      "Режим",
-                                      fontWeight = FontWeight.Bold
-                                  )
-
-                                  Row(
-                                      horizontalArrangement =
-                                          Arrangement.spacedBy(8.dp)
-                                  ) {
+                                  Text("Режим", fontWeight = FontWeight.Bold)
+                                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                       FilterChip(
                                           selected = !dark,
                                           onClick = {
                                               dark = false
-                                              NotesStore.prefs(context)
-                                                  .edit()
-                                                  .putBoolean("dark", false)
-                                                  .apply()
+                                              NotesStore.prefs(context).edit()
+                                                  .putBoolean("dark", false).apply()
                                           },
                                           label = { Text("Светлый") },
-                                          leadingIcon = {
-                                              Icon(
-                                                  Icons.Default.LightMode,
-                                                  null
-                                              )
-                                          }
+                                          leadingIcon = { Icon(Icons.Default.LightMode, null) }
                                       )
-
                                       FilterChip(
                                           selected = dark,
                                           onClick = {
                                               dark = true
-                                              NotesStore.prefs(context)
-                                                  .edit()
-                                                  .putBoolean("dark", true)
-                                                  .apply()
+                                              NotesStore.prefs(context).edit()
+                                                  .putBoolean("dark", true).apply()
                                           },
                                           label = { Text("Тёмный") },
-                                          leadingIcon = {
-                                              Icon(
-                                                  Icons.Default.DarkMode,
-                                                  null
-                                              )
-                                          }
+                                          leadingIcon = { Icon(Icons.Default.DarkMode, null) }
                                       )
                                   }
 
                                   HorizontalDivider()
-
-                                  Text(
-                                      "Цвет темы",
-                                      fontWeight = FontWeight.Bold
-                                  )
-
+                                  Text("Цвет темы", fontWeight = FontWeight.Bold)
                                   Row(
                                       modifier = Modifier.fillMaxWidth(),
-                                      horizontalArrangement =
-                                          Arrangement.spacedBy(10.dp)
+                                      horizontalArrangement = Arrangement.spacedBy(10.dp)
                                   ) {
-                                      accentPalette.forEachIndexed {
-                                          index, color ->
+                                      accentPalette.forEachIndexed { index, color ->
                                           Box(
-                                              modifier = Modifier
-                                                  .weight(1f)
-                                                  .aspectRatio(1f)
-                                                  .clip(CircleShape)
-                                                  .background(color)
+                                              modifier = Modifier.weight(1f).aspectRatio(1f)
+                                                  .clip(CircleShape).background(color)
                                                   .border(
-                                                      width = if (accent == index)
-                                                          3.dp else 1.dp,
+                                                      width = if (accent == index) 3.dp else 1.dp,
                                                       color = if (accent == index)
-                                                          MaterialTheme.colorScheme
-                                                              .onSurface
-                                                      else Color.Gray.copy(
-                                                          alpha = 0.4f
-                                                      ),
+                                                          MaterialTheme.colorScheme.onSurface
+                                                      else Color.Gray.copy(alpha = 0.4f),
                                                       shape = CircleShape
                                                   )
                                                   .clickable {
                                                       accent = index
-                                                      NotesStore.prefs(context)
-                                                          .edit()
-                                                          .putInt(
-                                                              "accent",
-                                                              index
-                                                          )
-                                                          .apply()
+                                                      NotesStore.prefs(context).edit()
+                                                          .putInt("accent", index).apply()
                                                   }
                                           )
                                       }
                                   }
 
                                   Text(
-                                      "Цвет применяется к кнопкам, " +
-                                          "переключателям и элементам интерфейса.",
+                                      "Цвет применяется к кнопкам, переключателям и элементам интерфейса.",
                                       fontSize = 12.sp,
-                                      color = MaterialTheme.colorScheme
-                                          .onSurfaceVariant
+                                      color = MaterialTheme.colorScheme.onSurfaceVariant
                                   )
-
                                   HorizontalDivider()
-
+                                  Text("Данные", fontWeight = FontWeight.Bold)
                                   Text(
-                                      "Данные",
-                                      fontWeight = FontWeight.Bold
-                                  )
-                                  Text(
-                                      "Заметки хранятся на устройстве. " +
-                                          "Приложение работает без интернета.",
-                                      color = MaterialTheme.colorScheme
-                                          .onSurfaceVariant
+                                      "Заметки хранятся на устройстве. Приложение работает без интернета.",
+                                      color = MaterialTheme.colorScheme.onSurfaceVariant
                                   )
                                   Text("Notes 2.1.2")
                               }
                           },
                           confirmButton = {
-                              TextButton(
-                                  onClick = {
-                                      showSettings = false
-                                  }
-                              ) {
+                              TextButton(onClick = { showSettings = false }) {
                                   Text("Готово")
                               }
                           }
@@ -1283,31 +1082,16 @@ jobs:
               onDelete: () -> Unit,
               onRestore: () -> Unit
           ) {
-              val bg = cardPalette[
-                  note.color.coerceIn(0, cardPalette.lastIndex)
-              ]
-
-              val animatedBg by animateColorAsState(
-                  targetValue = bg,
-                  label = "note-card-color"
-              )
+              val bg = cardPalette[note.color.coerceIn(0, cardPalette.lastIndex)]
+              val animatedBg by animateColorAsState(targetValue = bg, label = "note-card-color")
 
               Card(
-                  modifier = Modifier
-                      .fillMaxWidth()
-                      .animateContentSize()
-                      .clickable { onOpen() },
+                  modifier = Modifier.fillMaxWidth().animateContentSize().clickable { onOpen() },
                   shape = RoundedCornerShape(20.dp),
-                  colors = CardDefaults.cardColors(
-                      containerColor = animatedBg
-                  )
+                  colors = CardDefaults.cardColors(containerColor = animatedBg)
               ) {
-                  Column(
-                      Modifier.padding(16.dp)
-                  ) {
-                      Row(
-                          verticalAlignment = Alignment.CenterVertically
-                      ) {
+                  Column(Modifier.padding(16.dp)) {
+                      Row(verticalAlignment = Alignment.CenterVertically) {
                           Text(
                               note.title.ifBlank { "Без названия" },
                               modifier = Modifier.weight(1f),
@@ -1315,46 +1099,23 @@ jobs:
                               fontSize = 17.sp,
                               color = Color(0xFF202124)
                           )
-
                           if (note.pinned && !inTrash) {
-                              Icon(
-                                  Icons.Default.PushPin,
-                                  "Закреплено",
-                                  tint = Color(0xFF444444)
-                              )
+                              Icon(Icons.Default.PushPin, "Закреплено", tint = Color(0xFF444444))
                           }
                       }
 
                       if (note.body.isNotBlank()) {
                           Spacer(Modifier.height(6.dp))
-                          Text(
-                              note.body,
-                              maxLines = 4,
-                              color = Color(0xFF343434)
-                          )
+                          Text(note.body, maxLines = 4, color = Color(0xFF343434))
                       }
 
                       Spacer(Modifier.height(10.dp))
-
-                      Row(
-                          verticalAlignment = Alignment.CenterVertically
-                      ) {
+                      Row(verticalAlignment = Alignment.CenterVertically) {
                           if (note.category.isNotBlank()) {
                               Box(
-                                  modifier = Modifier
-                                      .clip(RoundedCornerShape(50))
-                                      .background(
-                                          tagPalette[
-                                              note.tagColor.coerceIn(
-                                                  0,
-                                                  tagPalette.lastIndex
-                                              )
-                                          ]
-                                      )
-                                      .padding(
-                                          horizontal = 10.dp,
-                                          vertical = 5.dp
-                                      )
+                                  modifier = Modifier.clip(RoundedCornerShape(50))
+                                      .background(tagPalette[note.tagColor.coerceIn(0, tagPalette.lastIndex)])
+                                      .padding(horizontal = 10.dp, vertical = 5.dp)
                               ) {
                                   Text(
                                       note.category,
@@ -1364,15 +1125,10 @@ jobs:
                                   )
                               }
                           } else {
-                              Text(
-                                  "Без категории",
-                                  fontSize = 12.sp,
-                                  color = Color.DarkGray
-                              )
+                              Text("Без категории", fontSize = 12.sp, color = Color.DarkGray)
                           }
 
                           Spacer(Modifier.weight(1f))
-
                           if (note.reminder > 0) {
                               Icon(
                                   Icons.Default.Notifications,
@@ -1382,10 +1138,8 @@ jobs:
                               )
                               Spacer(Modifier.width(4.dp))
                               Text(
-                                  SimpleDateFormat(
-                                      "dd.MM HH:mm",
-                                      Locale.getDefault()
-                                  ).format(Date(note.reminder)),
+                                  SimpleDateFormat("dd.MM HH:mm", Locale.getDefault())
+                                      .format(Date(note.reminder)),
                                   fontSize = 11.sp,
                                   color = Color.DarkGray
                               )
@@ -1398,32 +1152,20 @@ jobs:
                       ) {
                           if (inTrash) {
                               IconButton(onClick = onRestore) {
-                                  Icon(
-                                      Icons.Default.Restore,
-                                      "Восстановить"
-                                  )
+                                  Icon(Icons.Default.Restore, "Восстановить")
                               }
                           } else {
                               IconButton(onClick = onPin) {
-                                  Icon(
-                                      Icons.Default.PushPin,
-                                      "Закрепить"
-                                  )
+                                  Icon(Icons.Default.PushPin, "Закрепить")
                               }
                               IconButton(onClick = onArchive) {
-                                  Icon(
-                                      Icons.Default.Archive,
-                                      "Архив"
-                                  )
+                                  Icon(Icons.Default.Archive, "Архив")
                               }
                           }
-
                           IconButton(onClick = onDelete) {
                               Icon(
                                   Icons.Default.Delete,
-                                  if (inTrash)
-                                      "Удалить навсегда"
-                                  else "В корзину"
+                                  if (inTrash) "Удалить навсегда" else "В корзину"
                               )
                           }
                       }
@@ -1438,85 +1180,46 @@ jobs:
               onDismiss: () -> Unit,
               onSave: (Note) -> Unit
           ) {
-              val context = LocalContext.current
-
-              var title by remember {
-                  mutableStateOf(initial?.title ?: "")
-              }
-              var body by remember {
-                  mutableStateOf(initial?.body ?: "")
-              }
-              var category by remember {
-                  mutableStateOf(initial?.category ?: "Личное")
-              }
-              var color by remember {
-                  mutableIntStateOf(initial?.color ?: 0)
-              }
-              var tagColor by remember {
-                  mutableIntStateOf(initial?.tagColor ?: 0)
-              }
-              var reminder by remember {
-                  mutableLongStateOf(initial?.reminder ?: 0L)
-              }
-              var repeat by remember {
-                  mutableStateOf(initial?.repeat ?: "Нет")
-              }
-              var expanded by remember {
-                  mutableStateOf(false)
-              }
-
-              var showDatePicker by remember {
-                  mutableStateOf(false)
-              }
-              var showTimePicker by remember {
-                  mutableStateOf(false)
-              }
+              var title by remember { mutableStateOf(initial?.title ?: "") }
+              var body by remember { mutableStateOf(initial?.body ?: "") }
+              var category by remember { mutableStateOf(initial?.category ?: "Личное") }
+              var color by remember { mutableIntStateOf(initial?.color ?: 0) }
+              var tagColor by remember { mutableIntStateOf(initial?.tagColor ?: 0) }
+              var reminder by remember { mutableLongStateOf(initial?.reminder ?: 0L) }
+              var repeat by remember { mutableStateOf(initial?.repeat ?: "Нет") }
+              var expanded by remember { mutableStateOf(false) }
+              var showDatePicker by remember { mutableStateOf(false) }
+              var showTimePicker by remember { mutableStateOf(false) }
 
               val dateFormat = remember {
-                  SimpleDateFormat(
-                      "EEEE, d MMMM yyyy",
-                      Locale("ru")
-                  )
+                  SimpleDateFormat("EEEE, d MMMM yyyy", Locale("ru"))
               }
-
               val timeFormat = remember {
-                  SimpleDateFormat(
-                      "HH:mm",
-                      Locale.getDefault()
-                  )
+                  SimpleDateFormat("HH:mm", Locale.getDefault())
               }
 
               fun localDateToUtcMillis(calendar: Calendar): Long {
-                  val utc = Calendar.getInstance(
-                      TimeZone.getTimeZone("UTC")
-                  )
+                  val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
                   utc.clear()
                   utc.set(
                       calendar.get(Calendar.YEAR),
                       calendar.get(Calendar.MONTH),
                       calendar.get(Calendar.DAY_OF_MONTH),
-                      0,
-                      0,
-                      0
+                      0, 0, 0
                   )
                   return utc.timeInMillis
               }
 
               fun selectedUtcToLocalCalendar(millis: Long): Calendar {
-                  val utc = Calendar.getInstance(
-                      TimeZone.getTimeZone("UTC")
-                  ).apply {
+                  val utc = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
                       timeInMillis = millis
                   }
-
                   return Calendar.getInstance().apply {
                       set(
                           utc.get(Calendar.YEAR),
                           utc.get(Calendar.MONTH),
                           utc.get(Calendar.DAY_OF_MONTH),
-                          0,
-                          0,
-                          0
+                          0, 0, 0
                       )
                       set(Calendar.MILLISECOND, 0)
                   }
@@ -1524,18 +1227,13 @@ jobs:
 
               val initialCalendar = remember(reminder) {
                   Calendar.getInstance().apply {
-                      if (reminder > 0L) {
-                          timeInMillis = reminder
-                      }
+                      if (reminder > 0L) timeInMillis = reminder
                   }
               }
 
               val datePickerState = rememberDatePickerState(
-                  initialSelectedDateMillis = localDateToUtcMillis(
-                      initialCalendar
-                  )
+                  initialSelectedDateMillis = localDateToUtcMillis(initialCalendar)
               )
-
               val timePickerState = rememberTimePickerState(
                   initialHour = initialCalendar.get(Calendar.HOUR_OF_DAY),
                   initialMinute = initialCalendar.get(Calendar.MINUTE),
@@ -1543,33 +1241,23 @@ jobs:
               )
 
               fun openDatePicker() {
-                  datePickerState.selectedDateMillis =
-                      localDateToUtcMillis(
-                          Calendar.getInstance().apply {
-                              if (reminder > 0L) {
-                                  timeInMillis = reminder
-                              }
-                          }
-                      )
+                  datePickerState.selectedDateMillis = localDateToUtcMillis(
+                      Calendar.getInstance().apply {
+                          if (reminder > 0L) timeInMillis = reminder
+                      }
+                  )
                   showDatePicker = true
               }
 
               AlertDialog(
                   onDismissRequest = onDismiss,
                   title = {
-                      Text(
-                          if (initial == null)
-                              "Новая заметка"
-                          else "Редактирование"
-                      )
+                      Text(if (initial == null) "Новая заметка" else "Редактирование")
                   },
                   text = {
                       Column(
-                          Modifier
-                              .verticalScroll(rememberScrollState())
-                              .fillMaxWidth(),
-                          verticalArrangement =
-                              Arrangement.spacedBy(12.dp)
+                          Modifier.verticalScroll(rememberScrollState()).fillMaxWidth(),
+                          verticalArrangement = Arrangement.spacedBy(12.dp)
                       ) {
                           OutlinedTextField(
                               value = title,
@@ -1578,7 +1266,6 @@ jobs:
                               singleLine = true,
                               modifier = Modifier.fillMaxWidth()
                           )
-
                           OutlinedTextField(
                               value = body,
                               onValueChange = { body = it },
@@ -1586,7 +1273,6 @@ jobs:
                               minLines = 4,
                               modifier = Modifier.fillMaxWidth()
                           )
-
                           OutlinedTextField(
                               value = category,
                               onValueChange = { category = it },
@@ -1595,21 +1281,11 @@ jobs:
                               modifier = Modifier.fillMaxWidth()
                           )
 
-                          Text(
-                              "Цвет карточки",
-                              fontWeight = FontWeight.Bold
-                          )
-
-                          Row(
-                              horizontalArrangement =
-                                  Arrangement.spacedBy(9.dp)
-                          ) {
-                              cardPalette.forEachIndexed {
-                                  index, c ->
+                          Text("Цвет карточки", fontWeight = FontWeight.Bold)
+                          Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                              cardPalette.forEachIndexed { index, c ->
                                   Box(
-                                      Modifier
-                                          .size(34.dp)
-                                          .clip(RoundedCornerShape(10.dp))
+                                      Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
                                           .background(c)
                                           .border(
                                               if (color == index) 3.dp else 1.dp,
@@ -1618,65 +1294,42 @@ jobs:
                                               else Color.Gray,
                                               RoundedCornerShape(10.dp)
                                           )
-                                          .clickable {
-                                              color = index
-                                          }
+                                          .clickable { color = index }
                                   )
                               }
                           }
 
-                          Text(
-                              "Цвет метки категории",
-                              fontWeight = FontWeight.Bold
-                          )
-
+                          Text("Цвет метки категории", fontWeight = FontWeight.Bold)
                           Row(
                               modifier = Modifier.fillMaxWidth(),
-                              horizontalArrangement =
-                                  Arrangement.spacedBy(8.dp)
+                              horizontalArrangement = Arrangement.spacedBy(8.dp)
                           ) {
-                              tagPalette.forEachIndexed {
-                                  index, c ->
+                              tagPalette.forEachIndexed { index, c ->
                                   Box(
-                                      Modifier
-                                          .weight(1f)
-                                          .aspectRatio(1f)
-                                          .clip(CircleShape)
-                                          .background(c)
+                                      Modifier.weight(1f).aspectRatio(1f)
+                                          .clip(CircleShape).background(c)
                                           .border(
                                               if (tagColor == index) 3.dp else 1.dp,
                                               if (tagColor == index)
-                                                  MaterialTheme.colorScheme
-                                                      .onSurface
+                                                  MaterialTheme.colorScheme.onSurface
                                               else Color.Gray.copy(alpha = 0.5f),
                                               CircleShape
                                           )
-                                          .clickable {
-                                              tagColor = index
-                                          }
+                                          .clickable { tagColor = index }
                                   )
                               }
                           }
 
                           HorizontalDivider()
-
-                          Text(
-                              "Напоминание",
-                              fontWeight = FontWeight.Bold
-                          )
-
+                          Text("Напоминание", fontWeight = FontWeight.Bold)
                           OutlinedButton(
                               onClick = { openDatePicker() },
                               modifier = Modifier.fillMaxWidth()
                           ) {
-                              Icon(
-                                  Icons.Default.CalendarMonth,
-                                  null
-                              )
+                              Icon(Icons.Default.CalendarMonth, null)
                               Spacer(Modifier.width(8.dp))
                               Text(
-                                  if (reminder == 0L)
-                                      "Выбрать дату и время"
+                                  if (reminder == 0L) "Выбрать дату и время"
                                   else "Изменить дату и время"
                               )
                           }
@@ -1687,21 +1340,13 @@ jobs:
                               exit = fadeOut() + slideOutVertically()
                           ) {
                               Column(
-                                  modifier = Modifier
-                                      .fillMaxWidth()
+                                  modifier = Modifier.fillMaxWidth()
                                       .clip(RoundedCornerShape(14.dp))
-                                      .background(
-                                          MaterialTheme.colorScheme
-                                              .surfaceVariant
-                                      )
+                                      .background(MaterialTheme.colorScheme.surfaceVariant)
                                       .padding(12.dp),
-                                  verticalArrangement =
-                                      Arrangement.spacedBy(8.dp)
+                                  verticalArrangement = Arrangement.spacedBy(8.dp)
                               ) {
-                                  Row(
-                                      verticalAlignment =
-                                          Alignment.CenterVertically
-                                  ) {
+                                  Row(verticalAlignment = Alignment.CenterVertically) {
                                       Icon(
                                           Icons.Default.Event,
                                           null,
@@ -1713,11 +1358,7 @@ jobs:
                                           fontWeight = FontWeight.Medium
                                       )
                                   }
-
-                                  Row(
-                                      verticalAlignment =
-                                          Alignment.CenterVertically
-                                  ) {
+                                  Row(verticalAlignment = Alignment.CenterVertically) {
                                       Icon(
                                           Icons.Default.Schedule,
                                           null,
@@ -1729,42 +1370,21 @@ jobs:
                                           fontWeight = FontWeight.Medium
                                       )
                                   }
-
-                                  Row(
-                                      verticalAlignment =
-                                          Alignment.CenterVertically
-                                  ) {
+                                  Row(verticalAlignment = Alignment.CenterVertically) {
                                       Text("Повтор:")
                                       Spacer(Modifier.width(8.dp))
-
                                       Box {
-                                          TextButton(
-                                              onClick = {
-                                                  expanded = true
-                                              }
-                                          ) {
+                                          TextButton(onClick = { expanded = true }) {
                                               Text(repeat)
-                                              Icon(
-                                                  Icons.Default.ArrowDropDown,
-                                                  null
-                                              )
+                                              Icon(Icons.Default.ArrowDropDown, null)
                                           }
-
                                           DropdownMenu(
                                               expanded = expanded,
-                                              onDismissRequest = {
-                                                  expanded = false
-                                              }
+                                              onDismissRequest = { expanded = false }
                                           ) {
-                                              listOf(
-                                                  "Нет",
-                                                  "Ежедневно",
-                                                  "Еженедельно"
-                                              ).forEach {
+                                              listOf("Нет", "Ежедневно", "Еженедельно").forEach {
                                                   DropdownMenuItem(
-                                                      text = {
-                                                          Text(it)
-                                                      },
+                                                      text = { Text(it) },
                                                       onClick = {
                                                           repeat = it
                                                           expanded = false
@@ -1774,29 +1394,22 @@ jobs:
                                           }
                                       }
                                   }
-
                                   TextButton(
                                       onClick = {
                                           reminder = 0L
                                           repeat = "Нет"
                                       }
                                   ) {
-                                      Icon(
-                                          Icons.Default.Close,
-                                          null
-                                      )
+                                      Icon(Icons.Default.Close, null)
                                       Spacer(Modifier.width(5.dp))
                                       Text("Убрать напоминание")
                                   }
                               }
                           }
 
-                          if (reminder > 0L &&
-                              reminder <= System.currentTimeMillis()
-                          ) {
+                          if (reminder > 0L && reminder <= System.currentTimeMillis()) {
                               Text(
-                                  "Выбранное время уже прошло. " +
-                                      "Выбери будущее время.",
+                                  "Выбранное время уже прошло. Выбери будущее время.",
                                   color = MaterialTheme.colorScheme.error,
                                   fontSize = 12.sp
                               )
@@ -1808,9 +1421,7 @@ jobs:
                           enabled = reminder == 0L ||
                               reminder > System.currentTimeMillis(),
                           onClick = {
-                              val id = initial?.id
-                                  ?: UUID.randomUUID().toString()
-
+                              val id = initial?.id ?: UUID.randomUUID().toString()
                               onSave(
                                   Note(
                                       id = id,
@@ -1832,112 +1443,65 @@ jobs:
                       }
                   },
                   dismissButton = {
-                      TextButton(onClick = onDismiss) {
-                          Text("Отмена")
-                      }
+                      TextButton(onClick = onDismiss) { Text("Отмена") }
                   }
               )
 
               if (showDatePicker) {
                   DatePickerDialog(
-                      onDismissRequest = {
-                          showDatePicker = false
-                      },
+                      onDismissRequest = { showDatePicker = false },
                       confirmButton = {
                           TextButton(
                               onClick = {
                                   showDatePicker = false
                                   showTimePicker = true
                               }
-                          ) {
-                              Text("Далее")
-                          }
+                          ) { Text("Далее") }
                       },
                       dismissButton = {
-                          TextButton(
-                              onClick = {
-                                  showDatePicker = false
-                              }
-                          ) {
+                          TextButton(onClick = { showDatePicker = false }) {
                               Text("Отмена")
                           }
                       }
                   ) {
-                      DatePicker(
-                          state = datePickerState,
-                          showModeToggle = true
-                      )
+                      DatePicker(state = datePickerState, showModeToggle = true)
                   }
               }
 
               if (showTimePicker) {
                   AlertDialog(
-                      onDismissRequest = {
-                          showTimePicker = false
-                      },
-                      title = {
-                          Text("Выбери время")
-                      },
+                      onDismissRequest = { showTimePicker = false },
+                      title = { Text("Выбери время") },
                       text = {
                           Column(
                               horizontalAlignment = Alignment.CenterHorizontally,
-                              verticalArrangement =
-                                  Arrangement.spacedBy(12.dp)
+                              verticalArrangement = Arrangement.spacedBy(12.dp)
                           ) {
                               Text(
                                   "Укажи часы и минуты",
-                                  color = MaterialTheme.colorScheme
-                                      .onSurfaceVariant
+                                  color = MaterialTheme.colorScheme.onSurfaceVariant
                               )
-                              TimePicker(
-                                  state = timePickerState
-                              )
+                              TimePicker(state = timePickerState)
                           }
                       },
                       confirmButton = {
                           TextButton(
                               onClick = {
-                                  val selectedMillis =
-                                      datePickerState.selectedDateMillis
-
+                                  val selectedMillis = datePickerState.selectedDateMillis
                                   if (selectedMillis != null) {
-                                      val selected =
-                                          selectedUtcToLocalCalendar(
-                                              selectedMillis
-                                          )
-
-                                      selected.set(
-                                          Calendar.HOUR_OF_DAY,
-                                          timePickerState.hour
-                                      )
-                                      selected.set(
-                                          Calendar.MINUTE,
-                                          timePickerState.minute
-                                      )
-                                      selected.set(
-                                          Calendar.SECOND,
-                                          0
-                                      )
-                                      selected.set(
-                                          Calendar.MILLISECOND,
-                                          0
-                                      )
-
+                                      val selected = selectedUtcToLocalCalendar(selectedMillis)
+                                      selected.set(Calendar.HOUR_OF_DAY, timePickerState.hour)
+                                      selected.set(Calendar.MINUTE, timePickerState.minute)
+                                      selected.set(Calendar.SECOND, 0)
+                                      selected.set(Calendar.MILLISECOND, 0)
                                       reminder = selected.timeInMillis
                                   }
-
                                   showTimePicker = false
                               }
-                          ) {
-                              Text("Готово")
-                          }
+                          ) { Text("Готово") }
                       },
                       dismissButton = {
-                          TextButton(
-                              onClick = {
-                                  showTimePicker = false
-                              }
-                          ) {
+                          TextButton(onClick = { showTimePicker = false }) {
                               Text("Отмена")
                           }
                       }
