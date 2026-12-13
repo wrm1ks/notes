@@ -22,8 +22,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -36,110 +34,418 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Prepare Python
-        run: python -m pip install pyyaml
-
       - name: Generate Android project
         shell: bash
         run: |
-          set -e
+          mkdir -p app/src/main/java/com/wrm1ks/notes
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
 
-          SOURCE_COMMIT="bcc0ce9f2ef68b4a4f5d3b42450951151bbbb161"
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          kotlin.code.style=official
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          EOF
 
-          git show "$SOURCE_COMMIT:.github/workflows/build.yml" > /tmp/previous-build.yml
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "Notes"
+          include(":app")
+          EOF
 
-          python - <<'PY'
-          import yaml
-          import subprocess
-          from pathlib import Path
+          cat > build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application") version "8.7.3" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.21" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.21" apply false
+          }
+          EOF
 
-          workflow = yaml.safe_load(
-              Path("/tmp/previous-build.yml").read_text(encoding="utf-8")
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.wrm1ks.notes"
+              compileSdk = 35
+
+              defaultConfig {
+                  applicationId = "com.wrm1ks.notes"
+                  minSdk = 23
+                  targetSdk = 35
+                  versionCode = 5
+                  versionName = "2.1.2"
+              }
+
+              buildFeatures {
+                  compose = true
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.12.01"))
+              implementation("androidx.activity:activity-compose:1.9.3")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.ui:ui-tooling-preview")
+              implementation("androidx.compose.material3:material3")
+              implementation("androidx.compose.material:material-icons-extended")
+              implementation("androidx.compose.animation:animation")
+              implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+          }
+          EOF
+
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources>
+              <string name="app_name">Заметки</string>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <resources>
+              <color name="notes_icon_background">#6750A4</color>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_notes_foreground.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M30,20h34l16,16v49c0,4 -3,7 -7,7H30c-4,0 -7,-3 -7,-7V27c0,-4 3,-7 7,-7z"/>
+
+              <path
+                  android:fillColor="#FFE9E2FF"
+                  android:pathData="M64,20v13c0,3 2,5 5,5h11z"/>
+
+              <path
+                  android:fillColor="#FF6750A4"
+                  android:pathData="M36,47h32v4H36zM36,59h32v4H36zM36,71h23v4H36z"/>
+
+              <path
+                  android:fillColor="#FFFFB86B"
+                  android:pathData="M72,65l8,8 -16,16 -9,2 2,-9z"/>
+
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp"
+              android:height="48dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+
+              <path
+                  android:fillColor="#6750A4"
+                  android:pathData="M0,0h108v108h-108z"/>
+
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M30,20h34l16,16v49c0,4 -3,7 -7,7H30c-4,0 -7,-3 -7,-7V27c0,-4 3,-7 7,-7z"/>
+
+              <path
+                  android:fillColor="#FFE9E2FF"
+                  android:pathData="M64,20v13c0,3 2,5 5,5h11z"/>
+
+              <path
+                  android:fillColor="#FF6750A4"
+                  android:pathData="M36,47h32v4H36zM36,59h32v4H36zM36,71h23v4H36z"/>
+
+              <path
+                  android:fillColor="#FFFFB86B"
+                  android:pathData="M72,65l8,8 -16,16 -9,2 2,-9z"/>
+
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/notes_icon_background"/>
+              <foreground android:drawable="@drawable/ic_notes_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/notes_icon_background"/>
+              <foreground android:drawable="@drawable/ic_notes_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+
+                  <receiver
+                      android:name=".ReminderReceiver"
+                      android:exported="false"/>
+
+                  <receiver
+                      android:name=".BootReceiver"
+                      android:enabled="true"
+                      android:exported="false">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                      </intent-filter>
+                  </receiver>
+
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/java/com/wrm1ks/notes/MainActivity.kt <<'EOF'
+          package com.wrm1ks.notes
+
+          import android.Manifest
+          import android.app.AlarmManager
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.provider.Settings
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.animation.AnimatedVisibility
+          import androidx.compose.animation.animateColorAsState
+          import androidx.compose.animation.animateContentSize
+          import androidx.compose.animation.fadeIn
+          import androidx.compose.animation.fadeOut
+          import androidx.compose.animation.slideInVertically
+          import androidx.compose.animation.slideOutVertically
+          import androidx.compose.foundation.*
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.LazyColumn
+          import androidx.compose.foundation.lazy.items
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.material.icons.Icons
+          import androidx.compose.material.icons.filled.*
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.text.SimpleDateFormat
+          import java.util.Calendar
+          import java.util.Date
+          import java.util.Locale
+          import java.util.TimeZone
+          import java.util.UUID
+
+          private const val CHANNEL_ID = "notes_reminders"
+
+          private val accentPalette = listOf(
+              Color(0xFF6750A4),
+              Color(0xFF2563EB),
+              Color(0xFF008577),
+              Color(0xFF2E7D32),
+              Color(0xFFE07820),
+              Color(0xFFD9468F),
+              Color(0xFFCF4141),
+              Color(0xFF0086B3)
           )
 
-          steps = workflow["jobs"]["build"]["steps"]
-
-          generator = next(
-              step for step in steps
-              if step.get("name") == "Generate Android project"
+          private val cardPalette = listOf(
+              Color(0xFFFFF0C2),
+              Color(0xFFDDF4E4),
+              Color(0xFFDDEBFF),
+              Color(0xFFF2DFFF),
+              Color(0xFFFFDFE4)
           )
 
-          subprocess.run(
-              ["bash", "-e", "-c", generator["run"]],
-              check=True
-          )
-          PY
-
-      - name: Update app for version 2.1.2
-        shell: bash
-        run: |
-          set -e
-
-          python - <<'PY'
-          from pathlib import Path
-
-          def replace_once(path, old, new):
-              p = Path(path)
-              content = p.read_text(encoding="utf-8")
-
-              if old not in content:
-                  raise RuntimeError(
-                      f"Не найден фрагмент для изменения в {path}:\n{old[:150]}"
-                  )
-
-              content = content.replace(old, new, 1)
-              p.write_text(content, encoding="utf-8")
-
-          gradle_file = "app/build.gradle.kts"
-          kotlin_file = "app/src/main/java/com/wrm1ks/notes/MainActivity.kt"
-
-          replace_once(
-              gradle_file,
-              "versionCode = 4",
-              "versionCode = 5"
+          private val tagPalette = listOf(
+              Color(0xFF6750A4),
+              Color(0xFF2563EB),
+              Color(0xFF008577),
+              Color(0xFF2E7D32),
+              Color(0xFFE07820),
+              Color(0xFFD9468F),
+              Color(0xFFCF4141),
+              Color(0xFF64748B)
           )
 
-          replace_once(
-              gradle_file,
-              'versionName = "2.1.1"',
-              'versionName = "2.1.2"'
+          data class Note(
+              val id: String,
+              val title: String,
+              val body: String,
+              val category: String,
+              val color: Int,
+              val pinned: Boolean = false,
+              val archived: Boolean = false,
+              val trashed: Boolean = false,
+              val reminder: Long = 0L,
+              val repeat: String = "Нет",
+              val tagColor: Int = 0
           )
 
-          old_alarm = """if (note.reminder <= System.currentTimeMillis()) return
-              if (note.trashed) return
+          object NotesStore {
+              private const val FILE = "notes_data"
+
+              fun prefs(context: Context) =
+                  context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+              fun load(context: Context): List<Note> {
+                  return try {
+                      val raw = prefs(context).getString("items", "[]") ?: "[]"
+                      val array = JSONArray(raw)
+
+                      (0 until array.length()).map { i ->
+                          val o = array.getJSONObject(i)
+                          Note(
+                              id = o.optString("id"),
+                              title = o.optString("title"),
+                              body = o.optString("body"),
+                              category = o.optString("category"),
+                              color = o.optInt("color", 0),
+                              pinned = o.optBoolean("pinned"),
+                              archived = o.optBoolean("archived"),
+                              trashed = o.optBoolean("trashed"),
+                              reminder = o.optLong("reminder"),
+                              repeat = o.optString("repeat", "Нет"),
+                              tagColor = o.optInt("tagColor", 0)
+                          )
+                      }
+                  } catch (_: Exception) {
+                      emptyList()
+                  }
+              }
+
+              fun save(context: Context, notes: List<Note>) {
+                  val array = JSONArray()
+
+                  notes.forEach { n ->
+                      array.put(JSONObject().apply {
+                          put("id", n.id)
+                          put("title", n.title)
+                          put("body", n.body)
+                          put("category", n.category)
+                          put("color", n.color)
+                          put("pinned", n.pinned)
+                          put("archived", n.archived)
+                          put("trashed", n.trashed)
+                          put("reminder", n.reminder)
+                          put("repeat", n.repeat)
+                          put("tagColor", n.tagColor)
+                      })
+                  }
+
+                  prefs(context).edit()
+                      .putString("items", array.toString())
+                      .apply()
+              }
+          }
+
+          fun createChannel(context: Context) {
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                  val channel = NotificationChannel(
+                      CHANNEL_ID,
+                      "Напоминания",
+                      NotificationManager.IMPORTANCE_HIGH
+                  ).apply {
+                      description = "Напоминания из приложения Заметки"
+                  }
+
+                  context.getSystemService(NotificationManager::class.java)
+                      .createNotificationChannel(channel)
+              }
+          }
+
+          fun reminderPendingIntent(
+              context: Context,
+              note: Note
+          ): PendingIntent {
+              val intent = Intent(context, ReminderReceiver::class.java)
+                  .putExtra("id", note.id)
+
+              return PendingIntent.getBroadcast(
+                  context,
+                  note.id.hashCode(),
+                  intent,
+                  PendingIntent.FLAG_UPDATE_CURRENT or
+                      PendingIntent.FLAG_IMMUTABLE
+              )
+          }
+
+          fun hasExactAlarmPermission(context: Context): Boolean {
+              if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                  return true
+              }
 
               val alarm = context.getSystemService(AlarmManager::class.java)
-              val pendingIntent = reminderPendingIntent(context, note)
+              return alarm.canScheduleExactAlarms()
+          }
 
-              try {
-                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                      alarm.canScheduleExactAlarms()
-                  ) {
-                      alarm.setExactAndAllowWhileIdle(
-                          AlarmManager.RTC_WAKEUP,
-                          note.reminder,
-                          pendingIntent
-                      )
-                  } else {
-                      alarm.setAndAllowWhileIdle(
-                          AlarmManager.RTC_WAKEUP,
-                          note.reminder,
-                          pendingIntent
-                      )
-                  }
-              } catch (_: SecurityException) {
-                  alarm.setAndAllowWhileIdle(
-                      AlarmManager.RTC_WAKEUP,
-                      note.reminder,
-                      pendingIntent
-                  )
-              }"""
-
-          new_alarm = """if (note.reminder <= System.currentTimeMillis()) return
+          fun scheduleReminder(context: Context, note: Note) {
+              if (note.reminder <= System.currentTimeMillis()) return
               if (note.trashed) return
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                  !hasExactAlarmPermission(context)
-              ) return
+              if (!hasExactAlarmPermission(context)) return
 
               val alarm = context.getSystemService(AlarmManager::class.java)
               val pendingIntent = reminderPendingIntent(context, note)
@@ -151,66 +457,509 @@ jobs:
                       pendingIntent
                   )
               } catch (_: SecurityException) {
-                  // Точный будильник не заменяем неточным.
-              }"""
+                  // Не создаём неточное напоминание без обязательного доступа.
+              }
+          }
 
-          replace_once(kotlin_file, old_alarm, new_alarm)
+          fun cancelReminder(context: Context, note: Note) {
+              val alarm = context.getSystemService(AlarmManager::class.java)
+              alarm.cancel(reminderPendingIntent(context, note))
+          }
 
-          replace_once(
-              kotlin_file,
-              "var showAlarmHelp by remember { mutableStateOf(false) }",
-              """var showAlarmHelp by remember {
+          fun restoreReminders(context: Context) {
+              NotesStore.load(context)
+                  .filter {
+                      it.reminder > System.currentTimeMillis() &&
+                          !it.trashed
+                  }
+                  .forEach { scheduleReminder(context, it) }
+          }
+
+          class MainActivity : ComponentActivity() {
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+
+                  createChannel(this)
+                  restoreReminders(this)
+
+                  setContent {
+                      NotesApp()
+                  }
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  restoreReminders(this)
+              }
+
+              fun openExactAlarmSettings() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                      !hasExactAlarmPermission(this)
+                  ) {
+                      try {
+                          val intent = Intent(
+                              Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                              Uri.parse("package:$packageName")
+                          )
+                          startActivity(intent)
+                      } catch (_: Exception) {
+                          try {
+                              startActivity(
+                                  Intent(
+                                      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                      Uri.parse("package:$packageName")
+                                  )
+                              )
+                          } catch (_: Exception) {
+                          }
+                      }
+                  }
+              }
+          }
+
+          class ReminderReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  val id = intent.getStringExtra("id") ?: return
+                  val notes = NotesStore.load(context).toMutableList()
+                  val index = notes.indexOfFirst { it.id == id }
+
+                  if (index < 0) return
+
+                  val note = notes[index]
+                  if (note.trashed || note.reminder == 0L) return
+
+                  createChannel(context)
+
+                  val allowed =
+                      Build.VERSION.SDK_INT < 33 ||
+                          context.checkSelfPermission(
+                              Manifest.permission.POST_NOTIFICATIONS
+                          ) == PackageManager.PERMISSION_GRANTED
+
+                  if (allowed) {
+                      val openIntent = Intent(
+                          context,
+                          MainActivity::class.java
+                      ).apply {
+                          flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                              Intent.FLAG_ACTIVITY_CLEAR_TOP
+                      }
+
+                      val contentPendingIntent = PendingIntent.getActivity(
+                          context,
+                          note.id.hashCode(),
+                          openIntent,
+                          PendingIntent.FLAG_UPDATE_CURRENT or
+                              PendingIntent.FLAG_IMMUTABLE
+                      )
+
+                      val notification = Notification.Builder(
+                          context,
+                          CHANNEL_ID
+                      )
+                          .setSmallIcon(android.R.drawable.ic_dialog_info)
+                          .setContentTitle(
+                              note.title.ifBlank { "Напоминание" }
+                          )
+                          .setContentText(
+                              note.body.ifBlank {
+                                  "Пора открыть заметку"
+                              }
+                          )
+                          .setContentIntent(contentPendingIntent)
+                          .setAutoCancel(true)
+                          .build()
+
+                      context.getSystemService(NotificationManager::class.java)
+                          .notify(id.hashCode(), notification)
+                  }
+
+                  val next = when (note.repeat) {
+                      "Ежедневно" -> {
+                          Calendar.getInstance().apply {
+                              timeInMillis = note.reminder
+                              add(Calendar.DAY_OF_YEAR, 1)
+                          }.timeInMillis
+                      }
+                      "Еженедельно" -> {
+                          Calendar.getInstance().apply {
+                              timeInMillis = note.reminder
+                              add(Calendar.WEEK_OF_YEAR, 1)
+                          }.timeInMillis
+                      }
+                      else -> 0L
+                  }
+
+                  notes[index] = note.copy(reminder = next)
+                  NotesStore.save(context, notes)
+
+                  if (next > System.currentTimeMillis()) {
+                      scheduleReminder(context, notes[index])
+                  }
+              }
+          }
+
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(context: Context, intent: Intent) {
+                  if (
+                      intent.action == Intent.ACTION_BOOT_COMPLETED ||
+                      intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+                  ) {
+                      restoreReminders(context)
+                  }
+              }
+          }
+
+          @OptIn(ExperimentalMaterial3Api::class)
+          @Composable
+          fun NotesApp() {
+              val context = LocalContext.current
+
+              var notes by remember {
+                  mutableStateOf(NotesStore.load(context))
+              }
+
+              var search by remember { mutableStateOf("") }
+              var filter by remember { mutableStateOf("Все") }
+              var editing by remember { mutableStateOf<Note?>(null) }
+              var showEditor by remember { mutableStateOf(false) }
+              var showSettings by remember { mutableStateOf(false) }
+
+              var dark by remember {
+                  mutableStateOf(
+                      NotesStore.prefs(context).getBoolean("dark", false)
+                  )
+              }
+
+              var accent by remember {
+                  mutableIntStateOf(
+                      NotesStore.prefs(context).getInt("accent", 0)
+                  )
+              }
+
+              var showAlarmHelp by remember {
                   mutableStateOf(
                       Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                           !hasExactAlarmPermission(context)
                   )
-              }"""
-          )
+              }
 
-          old_dialog = """                  if (showAlarmHelp) {
-                      AlertDialog(
-                          onDismissRequest = {
-                              showAlarmHelp = false
-                          },
-                          title = {
-                              Text("Разрешения для напоминаний")
-                          },
-                          text = {
-                              Text(
-                                  "Чтобы напоминания срабатывали точнее, " +
-                                      "разреши приложению устанавливать точные будильники. " +
-                                      "Без этого Android может задерживать уведомления. " +
-                                      "Также разреши уведомления в настройках приложения."
-                              )
-                          },
-                          confirmButton = {
-                              TextButton(
-                                  onClick = {
-                                      showAlarmHelp = false
-                                      if (context is MainActivity) {
-                                          context.openExactAlarmSettings()
-                                      }
+              val permission = rememberLauncherForActivityResult(
+                  ActivityResultContracts.RequestPermission()
+              ) { granted ->
+                  if (!granted) {
+                      showAlarmHelp = true
+                  }
+              }
+
+              fun update(list: List<Note>) {
+                  notes = list
+                  NotesStore.save(context, list)
+              }
+
+              val visible = notes
+                  .filter {
+                      when (filter) {
+                          "Архив" -> it.archived && !it.trashed
+                          "Корзина" -> it.trashed
+                          else -> !it.archived && !it.trashed
+                      }
+                  }
+                  .filter {
+                      it.title.contains(search, true) ||
+                          it.body.contains(search, true) ||
+                          it.category.contains(search, true)
+                  }
+                  .sortedWith(
+                      compareByDescending<Note> { it.pinned }
+                          .thenByDescending { it.id }
+                  )
+
+              val primary = accentPalette[
+                  accent.coerceIn(0, accentPalette.lastIndex)
+              ]
+
+              val scheme = if (dark) {
+                  darkColorScheme(
+                      primary = primary,
+                      secondary = primary,
+                      tertiary = primary
+                  )
+              } else {
+                  lightColorScheme(
+                      primary = primary,
+                      secondary = primary,
+                      tertiary = primary
+                  )
+              }
+
+              MaterialTheme(colorScheme = scheme) {
+                  Scaffold(
+                      topBar = {
+                          TopAppBar(
+                              title = {
+                                  Column {
+                                      Text(
+                                          "Заметки",
+                                          fontWeight = FontWeight.Bold
+                                      )
+                                      Text(
+                                          when (filter) {
+                                              "Архив" -> "Архив"
+                                              "Корзина" -> "Корзина"
+                                              else -> "Твои записи"
+                                          },
+                                          fontSize = 12.sp,
+                                          color = MaterialTheme.colorScheme
+                                              .onSurfaceVariant
+                                      )
                                   }
-                              ) {
-                                  Text("Открыть настройки")
+                              },
+                              actions = {
+                                  IconButton(
+                                      onClick = { showSettings = true }
+                                  ) {
+                                      Icon(
+                                          Icons.Default.Palette,
+                                          "Настройки оформления"
+                                      )
+                                  }
                               }
-                          },
-                          dismissButton = {
-                              TextButton(
+                          )
+                      },
+                      floatingActionButton = {
+                          if (filter != "Корзина") {
+                              FloatingActionButton(
                                   onClick = {
-                                      showAlarmHelp = false
+                                      editing = null
+                                      showEditor = true
                                   }
                               ) {
-                                  Text("Позже")
+                                  Icon(Icons.Default.Add, "Создать")
                               }
                           }
-                      )
-                  }"""
+                      }
+                  ) { padding ->
+                      Column(
+                          Modifier
+                              .fillMaxSize()
+                              .padding(padding)
+                              .padding(horizontal = 16.dp)
+                      ) {
+                          OutlinedTextField(
+                              value = search,
+                              onValueChange = { search = it },
+                              modifier = Modifier.fillMaxWidth(),
+                              placeholder = { Text("Поиск заметок") },
+                              leadingIcon = {
+                                  Icon(Icons.Default.Search, null)
+                              },
+                              singleLine = true,
+                              shape = RoundedCornerShape(18.dp)
+                          )
 
-          new_dialog = """                  if (showAlarmHelp) {
+                          Spacer(Modifier.height(12.dp))
+
+                          Row(
+                              horizontalArrangement =
+                                  Arrangement.spacedBy(8.dp)
+                          ) {
+                              listOf("Все", "Архив", "Корзина").forEach {
+                                  FilterChip(
+                                      selected = filter == it,
+                                      onClick = { filter = it },
+                                      label = { Text(it) }
+                                  )
+                              }
+                          }
+
+                          Spacer(Modifier.height(12.dp))
+
+                          if (visible.isEmpty()) {
+                              Box(
+                                  Modifier
+                                      .fillMaxWidth()
+                                      .weight(1f),
+                                  contentAlignment = Alignment.Center
+                              ) {
+                                  Column(
+                                      horizontalAlignment =
+                                          Alignment.CenterHorizontally
+                                  ) {
+                                      Icon(
+                                          if (filter == "Корзина")
+                                              Icons.Default.DeleteOutline
+                                          else Icons.Default.StickyNote2,
+                                          null,
+                                          modifier = Modifier.size(48.dp),
+                                          tint = MaterialTheme.colorScheme
+                                              .onSurfaceVariant
+                                      )
+                                      Spacer(Modifier.height(10.dp))
+                                      Text(
+                                          when (filter) {
+                                              "Архив" -> "Архив пуст"
+                                              "Корзина" -> "Корзина пуста"
+                                              else -> "Пока нет заметок"
+                                          },
+                                          color = MaterialTheme.colorScheme
+                                              .onSurfaceVariant
+                                      )
+                                  }
+                              }
+                          } else {
+                              LazyColumn(
+                                  modifier = Modifier.weight(1f),
+                                  verticalArrangement =
+                                      Arrangement.spacedBy(10.dp),
+                                  contentPadding = PaddingValues(
+                                      bottom = 90.dp,
+                                      top = 2.dp
+                                  )
+                              ) {
+                                  items(
+                                      visible,
+                                      key = { it.id }
+                                  ) { note ->
+                                      AnimatedVisibility(
+                                          visible = true,
+                                          enter = fadeIn() +
+                                              slideInVertically {
+                                                  it / 5
+                                              },
+                                          exit = fadeOut() +
+                                              slideOutVertically {
+                                                  it / 5
+                                              }
+                                      ) {
+                                          NoteCard(
+                                              note = note,
+                                              inTrash = filter == "Корзина",
+                                              onOpen = {
+                                                  editing = note
+                                                  showEditor = true
+                                              },
+                                              onPin = {
+                                                  update(
+                                                      notes.map {
+                                                          if (it.id == note.id)
+                                                              it.copy(
+                                                                  pinned = !it.pinned
+                                                              )
+                                                          else it
+                                                      }
+                                                  )
+                                              },
+                                              onArchive = {
+                                                  update(
+                                                      notes.map {
+                                                          if (it.id == note.id)
+                                                              it.copy(
+                                                                  archived = !it.archived
+                                                              )
+                                                          else it
+                                                      }
+                                                  )
+                                              },
+                                              onDelete = {
+                                                  if (filter == "Корзина") {
+                                                      cancelReminder(
+                                                          context,
+                                                          note
+                                                      )
+                                                      update(
+                                                          notes.filterNot {
+                                                              it.id == note.id
+                                                          }
+                                                      )
+                                                  } else {
+                                                      update(
+                                                          notes.map {
+                                                              if (it.id == note.id)
+                                                                  it.copy(
+                                                                      trashed = true,
+                                                                      archived = false
+                                                                  )
+                                                              else it
+                                                          }
+                                                      )
+                                                      cancelReminder(context, note)
+                                                  }
+                                              },
+                                              onRestore = {
+                                                  update(
+                                                      notes.map {
+                                                          if (it.id == note.id)
+                                                              it.copy(
+                                                                  trashed = false
+                                                              )
+                                                          else it
+                                                      }
+                                                  )
+                                              }
+                                          )
+                                      }
+                                  }
+                              }
+                          }
+                      }
+                  }
+
+                  if (showEditor) {
+                      NoteEditor(
+                          initial = editing,
+                          onDismiss = {
+                              showEditor = false
+                          },
+                          onSave = { note ->
+                              val old = editing
+                              if (old != null) {
+                                  cancelReminder(context, old)
+                              }
+
+                              val updated = if (old == null) {
+                                  notes + note
+                              } else {
+                                  notes.map {
+                                      if (it.id == note.id) note else it
+                                  }
+                              }
+
+                              update(updated)
+
+                              if (
+                                  note.reminder >
+                                  System.currentTimeMillis()
+                              ) {
+                                  scheduleReminder(context, note)
+
+                                  if (Build.VERSION.SDK_INT >= 33 &&
+                                      context.checkSelfPermission(
+                                          Manifest.permission.POST_NOTIFICATIONS
+                                      ) != PackageManager.PERMISSION_GRANTED
+                                  ) {
+                                      permission.launch(
+                                          Manifest.permission.POST_NOTIFICATIONS
+                                      )
+                                  }
+
+                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                      !hasExactAlarmPermission(context)
+                                  ) {
+                                      showAlarmHelp = true
+                                  }
+                              }
+
+                              showEditor = false
+                          }
+                      )
+                  }
+
+                  if (showAlarmHelp) {
                       AlertDialog(
                           onDismissRequest = {
-                              // Закрыть окно без разрешения нельзя.
+                              // Не закрываем окно, пока обязательный доступ не выдан.
                           },
                           title = {
                               Text("Нужно разрешить точные будильники")
@@ -218,11 +967,11 @@ jobs:
                           text = {
                               Text(
                                   "Для работы напоминаний приложению нужен доступ " +
-                                      "«Будильники и напоминания». Нажми кнопку ниже, " +
-                                      "включи разрешение для приложения «Заметки», " +
-                                      "затем вернись сюда и проверь доступ. " +
-                                      "Пока разрешение не выдано, точные напоминания " +
-                                      "не будут запланированы."
+                                      "«Будильники и напоминания». Нажми «Открыть настройки», " +
+                                      "включи разрешение для приложения «Заметки», вернись сюда " +
+                                      "и нажми «Проверить доступ». Пока разрешение не выдано, " +
+                                      "напоминания не будут запланированы. Также разреши " +
+                                      "уведомления приложению в системных настройках."
                               )
                           },
                           confirmButton = {
@@ -236,22 +985,833 @@ jobs:
                                       }
                                   }
                               ) {
-                                  Text("Открыть настройки / проверить доступ")
+                                  Text(
+                                      if (hasExactAlarmPermission(context))
+                                          "Проверить доступ"
+                                      else
+                                          "Открыть настройки"
+                                  )
                               }
                           }
                       )
-                  }"""
+                  }
 
-          replace_once(kotlin_file, old_dialog, new_dialog)
+                  if (showSettings) {
+                      AlertDialog(
+                          onDismissRequest = {
+                              showSettings = false
+                          },
+                          title = {
+                              Text("Настройки оформления")
+                          },
+                          text = {
+                              Column(
+                                  modifier = Modifier.verticalScroll(
+                                      rememberScrollState()
+                                  ),
+                                  verticalArrangement =
+                                      Arrangement.spacedBy(14.dp)
+                              ) {
+                                  Text(
+                                      "Режим",
+                                      fontWeight = FontWeight.Bold
+                                  )
 
-          replace_once(
-              kotlin_file,
-              'Text("Notes 2.1.1")',
-              'Text("Notes 2.1.2")'
-          )
+                                  Row(
+                                      horizontalArrangement =
+                                          Arrangement.spacedBy(8.dp)
+                                  ) {
+                                      FilterChip(
+                                          selected = !dark,
+                                          onClick = {
+                                              dark = false
+                                              NotesStore.prefs(context)
+                                                  .edit()
+                                                  .putBoolean("dark", false)
+                                                  .apply()
+                                          },
+                                          label = { Text("Светлый") },
+                                          leadingIcon = {
+                                              Icon(
+                                                  Icons.Default.LightMode,
+                                                  null
+                                              )
+                                          }
+                                      )
 
-          print("Изменения версии 2.1.2 применены.")
-          PY
+                                      FilterChip(
+                                          selected = dark,
+                                          onClick = {
+                                              dark = true
+                                              NotesStore.prefs(context)
+                                                  .edit()
+                                                  .putBoolean("dark", true)
+                                                  .apply()
+                                          },
+                                          label = { Text("Тёмный") },
+                                          leadingIcon = {
+                                              Icon(
+                                                  Icons.Default.DarkMode,
+                                                  null
+                                              )
+                                          }
+                                      )
+                                  }
+
+                                  HorizontalDivider()
+
+                                  Text(
+                                      "Цвет темы",
+                                      fontWeight = FontWeight.Bold
+                                  )
+
+                                  Row(
+                                      modifier = Modifier.fillMaxWidth(),
+                                      horizontalArrangement =
+                                          Arrangement.spacedBy(10.dp)
+                                  ) {
+                                      accentPalette.forEachIndexed {
+                                          index, color ->
+                                          Box(
+                                              modifier = Modifier
+                                                  .weight(1f)
+                                                  .aspectRatio(1f)
+                                                  .clip(CircleShape)
+                                                  .background(color)
+                                                  .border(
+                                                      width = if (accent == index)
+                                                          3.dp else 1.dp,
+                                                      color = if (accent == index)
+                                                          MaterialTheme.colorScheme
+                                                              .onSurface
+                                                      else Color.Gray.copy(
+                                                          alpha = 0.4f
+                                                      ),
+                                                      shape = CircleShape
+                                                  )
+                                                  .clickable {
+                                                      accent = index
+                                                      NotesStore.prefs(context)
+                                                          .edit()
+                                                          .putInt(
+                                                              "accent",
+                                                              index
+                                                          )
+                                                          .apply()
+                                                  }
+                                          )
+                                      }
+                                  }
+
+                                  Text(
+                                      "Цвет применяется к кнопкам, " +
+                                          "переключателям и элементам интерфейса.",
+                                      fontSize = 12.sp,
+                                      color = MaterialTheme.colorScheme
+                                          .onSurfaceVariant
+                                  )
+
+                                  HorizontalDivider()
+
+                                  Text(
+                                      "Данные",
+                                      fontWeight = FontWeight.Bold
+                                  )
+                                  Text(
+                                      "Заметки хранятся на устройстве. " +
+                                          "Приложение работает без интернета.",
+                                      color = MaterialTheme.colorScheme
+                                          .onSurfaceVariant
+                                  )
+                                  Text("Notes 2.1.2")
+                              }
+                          },
+                          confirmButton = {
+                              TextButton(
+                                  onClick = {
+                                      showSettings = false
+                                  }
+                              ) {
+                                  Text("Готово")
+                              }
+                          }
+                      )
+                  }
+              }
+          }
+
+          @Composable
+          fun NoteCard(
+              note: Note,
+              inTrash: Boolean,
+              onOpen: () -> Unit,
+              onPin: () -> Unit,
+              onArchive: () -> Unit,
+              onDelete: () -> Unit,
+              onRestore: () -> Unit
+          ) {
+              val bg = cardPalette[
+                  note.color.coerceIn(0, cardPalette.lastIndex)
+              ]
+
+              val animatedBg by animateColorAsState(
+                  targetValue = bg,
+                  label = "note-card-color"
+              )
+
+              Card(
+                  modifier = Modifier
+                      .fillMaxWidth()
+                      .animateContentSize()
+                      .clickable { onOpen() },
+                  shape = RoundedCornerShape(20.dp),
+                  colors = CardDefaults.cardColors(
+                      containerColor = animatedBg
+                  )
+              ) {
+                  Column(
+                      Modifier.padding(16.dp)
+                  ) {
+                      Row(
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
+                          Text(
+                              note.title.ifBlank { "Без названия" },
+                              modifier = Modifier.weight(1f),
+                              fontWeight = FontWeight.Bold,
+                              fontSize = 17.sp,
+                              color = Color(0xFF202124)
+                          )
+
+                          if (note.pinned && !inTrash) {
+                              Icon(
+                                  Icons.Default.PushPin,
+                                  "Закреплено",
+                                  tint = Color(0xFF444444)
+                              )
+                          }
+                      }
+
+                      if (note.body.isNotBlank()) {
+                          Spacer(Modifier.height(6.dp))
+                          Text(
+                              note.body,
+                              maxLines = 4,
+                              color = Color(0xFF343434)
+                          )
+                      }
+
+                      Spacer(Modifier.height(10.dp))
+
+                      Row(
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
+                          if (note.category.isNotBlank()) {
+                              Box(
+                                  modifier = Modifier
+                                      .clip(RoundedCornerShape(50))
+                                      .background(
+                                          tagPalette[
+                                              note.tagColor.coerceIn(
+                                                  0,
+                                                  tagPalette.lastIndex
+                                              )
+                                          ]
+                                      )
+                                      .padding(
+                                          horizontal = 10.dp,
+                                          vertical = 5.dp
+                                      )
+                              ) {
+                                  Text(
+                                      note.category,
+                                      color = Color.White,
+                                      fontSize = 11.sp,
+                                      fontWeight = FontWeight.SemiBold
+                                  )
+                              }
+                          } else {
+                              Text(
+                                  "Без категории",
+                                  fontSize = 12.sp,
+                                  color = Color.DarkGray
+                              )
+                          }
+
+                          Spacer(Modifier.weight(1f))
+
+                          if (note.reminder > 0) {
+                              Icon(
+                                  Icons.Default.Notifications,
+                                  "Напоминание",
+                                  tint = Color.DarkGray,
+                                  modifier = Modifier.size(18.dp)
+                              )
+                              Spacer(Modifier.width(4.dp))
+                              Text(
+                                  SimpleDateFormat(
+                                      "dd.MM HH:mm",
+                                      Locale.getDefault()
+                                  ).format(Date(note.reminder)),
+                                  fontSize = 11.sp,
+                                  color = Color.DarkGray
+                              )
+                          }
+                      }
+
+                      Row(
+                          Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.End
+                      ) {
+                          if (inTrash) {
+                              IconButton(onClick = onRestore) {
+                                  Icon(
+                                      Icons.Default.Restore,
+                                      "Восстановить"
+                                  )
+                              }
+                          } else {
+                              IconButton(onClick = onPin) {
+                                  Icon(
+                                      Icons.Default.PushPin,
+                                      "Закрепить"
+                                  )
+                              }
+                              IconButton(onClick = onArchive) {
+                                  Icon(
+                                      Icons.Default.Archive,
+                                      "Архив"
+                                  )
+                              }
+                          }
+
+                          IconButton(onClick = onDelete) {
+                              Icon(
+                                  Icons.Default.Delete,
+                                  if (inTrash)
+                                      "Удалить навсегда"
+                                  else "В корзину"
+                              )
+                          }
+                      }
+                  }
+              }
+          }
+
+          @OptIn(ExperimentalMaterial3Api::class)
+          @Composable
+          fun NoteEditor(
+              initial: Note?,
+              onDismiss: () -> Unit,
+              onSave: (Note) -> Unit
+          ) {
+              val context = LocalContext.current
+
+              var title by remember {
+                  mutableStateOf(initial?.title ?: "")
+              }
+              var body by remember {
+                  mutableStateOf(initial?.body ?: "")
+              }
+              var category by remember {
+                  mutableStateOf(initial?.category ?: "Личное")
+              }
+              var color by remember {
+                  mutableIntStateOf(initial?.color ?: 0)
+              }
+              var tagColor by remember {
+                  mutableIntStateOf(initial?.tagColor ?: 0)
+              }
+              var reminder by remember {
+                  mutableLongStateOf(initial?.reminder ?: 0L)
+              }
+              var repeat by remember {
+                  mutableStateOf(initial?.repeat ?: "Нет")
+              }
+              var expanded by remember {
+                  mutableStateOf(false)
+              }
+
+              var showDatePicker by remember {
+                  mutableStateOf(false)
+              }
+              var showTimePicker by remember {
+                  mutableStateOf(false)
+              }
+
+              val dateFormat = remember {
+                  SimpleDateFormat(
+                      "EEEE, d MMMM yyyy",
+                      Locale("ru")
+                  )
+              }
+
+              val timeFormat = remember {
+                  SimpleDateFormat(
+                      "HH:mm",
+                      Locale.getDefault()
+                  )
+              }
+
+              fun localDateToUtcMillis(calendar: Calendar): Long {
+                  val utc = Calendar.getInstance(
+                      TimeZone.getTimeZone("UTC")
+                  )
+                  utc.clear()
+                  utc.set(
+                      calendar.get(Calendar.YEAR),
+                      calendar.get(Calendar.MONTH),
+                      calendar.get(Calendar.DAY_OF_MONTH),
+                      0,
+                      0,
+                      0
+                  )
+                  return utc.timeInMillis
+              }
+
+              fun selectedUtcToLocalCalendar(millis: Long): Calendar {
+                  val utc = Calendar.getInstance(
+                      TimeZone.getTimeZone("UTC")
+                  ).apply {
+                      timeInMillis = millis
+                  }
+
+                  return Calendar.getInstance().apply {
+                      set(
+                          utc.get(Calendar.YEAR),
+                          utc.get(Calendar.MONTH),
+                          utc.get(Calendar.DAY_OF_MONTH),
+                          0,
+                          0,
+                          0
+                      )
+                      set(Calendar.MILLISECOND, 0)
+                  }
+              }
+
+              val initialCalendar = remember(reminder) {
+                  Calendar.getInstance().apply {
+                      if (reminder > 0L) {
+                          timeInMillis = reminder
+                      }
+                  }
+              }
+
+              val datePickerState = rememberDatePickerState(
+                  initialSelectedDateMillis = localDateToUtcMillis(
+                      initialCalendar
+                  )
+              )
+
+              val timePickerState = rememberTimePickerState(
+                  initialHour = initialCalendar.get(Calendar.HOUR_OF_DAY),
+                  initialMinute = initialCalendar.get(Calendar.MINUTE),
+                  is24Hour = true
+              )
+
+              fun openDatePicker() {
+                  datePickerState.selectedDateMillis =
+                      localDateToUtcMillis(
+                          Calendar.getInstance().apply {
+                              if (reminder > 0L) {
+                                  timeInMillis = reminder
+                              }
+                          }
+                      )
+                  showDatePicker = true
+              }
+
+              AlertDialog(
+                  onDismissRequest = onDismiss,
+                  title = {
+                      Text(
+                          if (initial == null)
+                              "Новая заметка"
+                          else "Редактирование"
+                      )
+                  },
+                  text = {
+                      Column(
+                          Modifier
+                              .verticalScroll(rememberScrollState())
+                              .fillMaxWidth(),
+                          verticalArrangement =
+                              Arrangement.spacedBy(12.dp)
+                      ) {
+                          OutlinedTextField(
+                              value = title,
+                              onValueChange = { title = it },
+                              label = { Text("Заголовок") },
+                              singleLine = true,
+                              modifier = Modifier.fillMaxWidth()
+                          )
+
+                          OutlinedTextField(
+                              value = body,
+                              onValueChange = { body = it },
+                              label = { Text("Текст заметки") },
+                              minLines = 4,
+                              modifier = Modifier.fillMaxWidth()
+                          )
+
+                          OutlinedTextField(
+                              value = category,
+                              onValueChange = { category = it },
+                              label = { Text("Категория") },
+                              singleLine = true,
+                              modifier = Modifier.fillMaxWidth()
+                          )
+
+                          Text(
+                              "Цвет карточки",
+                              fontWeight = FontWeight.Bold
+                          )
+
+                          Row(
+                              horizontalArrangement =
+                                  Arrangement.spacedBy(9.dp)
+                          ) {
+                              cardPalette.forEachIndexed {
+                                  index, c ->
+                                  Box(
+                                      Modifier
+                                          .size(34.dp)
+                                          .clip(RoundedCornerShape(10.dp))
+                                          .background(c)
+                                          .border(
+                                              if (color == index) 3.dp else 1.dp,
+                                              if (color == index)
+                                                  MaterialTheme.colorScheme.primary
+                                              else Color.Gray,
+                                              RoundedCornerShape(10.dp)
+                                          )
+                                          .clickable {
+                                              color = index
+                                          }
+                                  )
+                              }
+                          }
+
+                          Text(
+                              "Цвет метки категории",
+                              fontWeight = FontWeight.Bold
+                          )
+
+                          Row(
+                              modifier = Modifier.fillMaxWidth(),
+                              horizontalArrangement =
+                                  Arrangement.spacedBy(8.dp)
+                          ) {
+                              tagPalette.forEachIndexed {
+                                  index, c ->
+                                  Box(
+                                      Modifier
+                                          .weight(1f)
+                                          .aspectRatio(1f)
+                                          .clip(CircleShape)
+                                          .background(c)
+                                          .border(
+                                              if (tagColor == index) 3.dp else 1.dp,
+                                              if (tagColor == index)
+                                                  MaterialTheme.colorScheme
+                                                      .onSurface
+                                              else Color.Gray.copy(alpha = 0.5f),
+                                              CircleShape
+                                          )
+                                          .clickable {
+                                              tagColor = index
+                                          }
+                                  )
+                              }
+                          }
+
+                          HorizontalDivider()
+
+                          Text(
+                              "Напоминание",
+                              fontWeight = FontWeight.Bold
+                          )
+
+                          OutlinedButton(
+                              onClick = { openDatePicker() },
+                              modifier = Modifier.fillMaxWidth()
+                          ) {
+                              Icon(
+                                  Icons.Default.CalendarMonth,
+                                  null
+                              )
+                              Spacer(Modifier.width(8.dp))
+                              Text(
+                                  if (reminder == 0L)
+                                      "Выбрать дату и время"
+                                  else "Изменить дату и время"
+                              )
+                          }
+
+                          AnimatedVisibility(
+                              visible = reminder > 0L,
+                              enter = fadeIn() + slideInVertically(),
+                              exit = fadeOut() + slideOutVertically()
+                          ) {
+                              Column(
+                                  modifier = Modifier
+                                      .fillMaxWidth()
+                                      .clip(RoundedCornerShape(14.dp))
+                                      .background(
+                                          MaterialTheme.colorScheme
+                                              .surfaceVariant
+                                      )
+                                      .padding(12.dp),
+                                  verticalArrangement =
+                                      Arrangement.spacedBy(8.dp)
+                              ) {
+                                  Row(
+                                      verticalAlignment =
+                                          Alignment.CenterVertically
+                                  ) {
+                                      Icon(
+                                          Icons.Default.Event,
+                                          null,
+                                          tint = MaterialTheme.colorScheme.primary
+                                      )
+                                      Spacer(Modifier.width(8.dp))
+                                      Text(
+                                          dateFormat.format(Date(reminder)),
+                                          fontWeight = FontWeight.Medium
+                                      )
+                                  }
+
+                                  Row(
+                                      verticalAlignment =
+                                          Alignment.CenterVertically
+                                  ) {
+                                      Icon(
+                                          Icons.Default.Schedule,
+                                          null,
+                                          tint = MaterialTheme.colorScheme.primary
+                                      )
+                                      Spacer(Modifier.width(8.dp))
+                                      Text(
+                                          timeFormat.format(Date(reminder)),
+                                          fontWeight = FontWeight.Medium
+                                      )
+                                  }
+
+                                  Row(
+                                      verticalAlignment =
+                                          Alignment.CenterVertically
+                                  ) {
+                                      Text("Повтор:")
+                                      Spacer(Modifier.width(8.dp))
+
+                                      Box {
+                                          TextButton(
+                                              onClick = {
+                                                  expanded = true
+                                              }
+                                          ) {
+                                              Text(repeat)
+                                              Icon(
+                                                  Icons.Default.ArrowDropDown,
+                                                  null
+                                              )
+                                          }
+
+                                          DropdownMenu(
+                                              expanded = expanded,
+                                              onDismissRequest = {
+                                                  expanded = false
+                                              }
+                                          ) {
+                                              listOf(
+                                                  "Нет",
+                                                  "Ежедневно",
+                                                  "Еженедельно"
+                                              ).forEach {
+                                                  DropdownMenuItem(
+                                                      text = {
+                                                          Text(it)
+                                                      },
+                                                      onClick = {
+                                                          repeat = it
+                                                          expanded = false
+                                                      }
+                                                  )
+                                              }
+                                          }
+                                      }
+                                  }
+
+                                  TextButton(
+                                      onClick = {
+                                          reminder = 0L
+                                          repeat = "Нет"
+                                      }
+                                  ) {
+                                      Icon(
+                                          Icons.Default.Close,
+                                          null
+                                      )
+                                      Spacer(Modifier.width(5.dp))
+                                      Text("Убрать напоминание")
+                                  }
+                              }
+                          }
+
+                          if (reminder > 0L &&
+                              reminder <= System.currentTimeMillis()
+                          ) {
+                              Text(
+                                  "Выбранное время уже прошло. " +
+                                      "Выбери будущее время.",
+                                  color = MaterialTheme.colorScheme.error,
+                                  fontSize = 12.sp
+                              )
+                          }
+                      }
+                  },
+                  confirmButton = {
+                      TextButton(
+                          enabled = reminder == 0L ||
+                              reminder > System.currentTimeMillis(),
+                          onClick = {
+                              val id = initial?.id
+                                  ?: UUID.randomUUID().toString()
+
+                              onSave(
+                                  Note(
+                                      id = id,
+                                      title = title.trim(),
+                                      body = body,
+                                      category = category.trim(),
+                                      color = color,
+                                      pinned = initial?.pinned ?: false,
+                                      archived = initial?.archived ?: false,
+                                      trashed = initial?.trashed ?: false,
+                                      reminder = reminder,
+                                      repeat = repeat,
+                                      tagColor = tagColor
+                                  )
+                              )
+                          }
+                      ) {
+                          Text("Сохранить")
+                      }
+                  },
+                  dismissButton = {
+                      TextButton(onClick = onDismiss) {
+                          Text("Отмена")
+                      }
+                  }
+              )
+
+              if (showDatePicker) {
+                  DatePickerDialog(
+                      onDismissRequest = {
+                          showDatePicker = false
+                      },
+                      confirmButton = {
+                          TextButton(
+                              onClick = {
+                                  showDatePicker = false
+                                  showTimePicker = true
+                              }
+                          ) {
+                              Text("Далее")
+                          }
+                      },
+                      dismissButton = {
+                          TextButton(
+                              onClick = {
+                                  showDatePicker = false
+                              }
+                          ) {
+                              Text("Отмена")
+                          }
+                      }
+                  ) {
+                      DatePicker(
+                          state = datePickerState,
+                          showModeToggle = true
+                      )
+                  }
+              }
+
+              if (showTimePicker) {
+                  AlertDialog(
+                      onDismissRequest = {
+                          showTimePicker = false
+                      },
+                      title = {
+                          Text("Выбери время")
+                      },
+                      text = {
+                          Column(
+                              horizontalAlignment = Alignment.CenterHorizontally,
+                              verticalArrangement =
+                                  Arrangement.spacedBy(12.dp)
+                          ) {
+                              Text(
+                                  "Укажи часы и минуты",
+                                  color = MaterialTheme.colorScheme
+                                      .onSurfaceVariant
+                              )
+                              TimePicker(
+                                  state = timePickerState
+                              )
+                          }
+                      },
+                      confirmButton = {
+                          TextButton(
+                              onClick = {
+                                  val selectedMillis =
+                                      datePickerState.selectedDateMillis
+
+                                  if (selectedMillis != null) {
+                                      val selected =
+                                          selectedUtcToLocalCalendar(
+                                              selectedMillis
+                                          )
+
+                                      selected.set(
+                                          Calendar.HOUR_OF_DAY,
+                                          timePickerState.hour
+                                      )
+                                      selected.set(
+                                          Calendar.MINUTE,
+                                          timePickerState.minute
+                                      )
+                                      selected.set(
+                                          Calendar.SECOND,
+                                          0
+                                      )
+                                      selected.set(
+                                          Calendar.MILLISECOND,
+                                          0
+                                      )
+
+                                      reminder = selected.timeInMillis
+                                  }
+
+                                  showTimePicker = false
+                              }
+                          ) {
+                              Text("Готово")
+                          }
+                      },
+                      dismissButton = {
+                          TextButton(
+                              onClick = {
+                                  showTimePicker = false
+                              }
+                          ) {
+                              Text("Отмена")
+                          }
+                      }
+                  )
+              }
+          }
+          EOF
 
       - name: Build APK
         run: gradle --no-daemon --stacktrace assembleDebug
