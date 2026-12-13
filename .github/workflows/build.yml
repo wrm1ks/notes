@@ -261,6 +261,8 @@ jobs:
           import android.os.Build
           import android.os.Bundle
           import android.provider.Settings
+          import android.util.Log
+          import android.widget.Toast
           import androidx.activity.ComponentActivity
           import androidx.activity.compose.setContent
           import androidx.activity.compose.rememberLauncherForActivityResult
@@ -300,6 +302,7 @@ jobs:
           import java.util.UUID
 
           private const val CHANNEL_ID = "notes_reminders"
+          private const val TAG = "NotesReminder"
 
           private val accentPalette = listOf(
               Color(0xFF6750A4),
@@ -442,37 +445,83 @@ jobs:
               return alarm.canScheduleExactAlarms()
           }
 
-          fun scheduleReminder(context: Context, note: Note) {
-              if (note.reminder <= System.currentTimeMillis()) return
-              if (note.trashed) return
-              if (!hasExactAlarmPermission(context)) return
+          fun scheduleReminder(context: Context, note: Note): Boolean {
+              val now = System.currentTimeMillis()
+
+              if (note.reminder <= now) {
+                  Log.w(
+                      TAG,
+                      "Не запланировано: время уже прошло. " +
+                          "id=${note.id}, target=${note.reminder}, now=$now"
+                  )
+                  return false
+              }
+
+              if (note.trashed) {
+                  Log.w(TAG, "Не запланировано: заметка в корзине. id=${note.id}")
+                  return false
+              }
+
+              if (!hasExactAlarmPermission(context)) {
+                  Log.e(
+                      TAG,
+                      "Нет разрешения на точные будильники. id=${note.id}"
+                  )
+                  return false
+              }
 
               val alarm = context.getSystemService(AlarmManager::class.java)
               val pendingIntent = reminderPendingIntent(context, note)
 
-              try {
+              return try {
                   alarm.setExactAndAllowWhileIdle(
                       AlarmManager.RTC_WAKEUP,
                       note.reminder,
                       pendingIntent
                   )
-              } catch (_: SecurityException) {
-                  // Не создаём неточное напоминание без обязательного доступа.
+
+                  Log.i(
+                      TAG,
+                      "Напоминание запланировано. id=${note.id}, " +
+                          "target=${note.reminder}, now=$now, " +
+                          "delayMs=${note.reminder - now}"
+                  )
+
+                  true
+              } catch (e: SecurityException) {
+                  Log.e(
+                      TAG,
+                      "SecurityException при постановке напоминания. id=${note.id}",
+                      e
+                  )
+                  false
+              } catch (e: Exception) {
+                  Log.e(
+                      TAG,
+                      "Ошибка постановки напоминания. id=${note.id}",
+                      e
+                  )
+                  false
               }
           }
 
           fun cancelReminder(context: Context, note: Note) {
               val alarm = context.getSystemService(AlarmManager::class.java)
               alarm.cancel(reminderPendingIntent(context, note))
+
+              Log.i(TAG, "Напоминание отменено. id=${note.id}")
           }
 
           fun restoreReminders(context: Context) {
-              NotesStore.load(context)
+              val notes = NotesStore.load(context)
                   .filter {
                       it.reminder > System.currentTimeMillis() &&
                           !it.trashed
                   }
-                  .forEach { scheduleReminder(context, it) }
+
+              Log.i(TAG, "Восстановление напоминаний. Количество=${notes.size}")
+
+              notes.forEach { scheduleReminder(context, it) }
           }
 
           class MainActivity : ComponentActivity() {
@@ -520,14 +569,44 @@ jobs:
 
           class ReminderReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
-                  val id = intent.getStringExtra("id") ?: return
+                  val firedAt = System.currentTimeMillis()
+                  val id = intent.getStringExtra("id")
+
+                  if (id == null) {
+                      Log.e(TAG, "Receiver вызван без id заметки. firedAt=$firedAt")
+                      return
+                  }
+
                   val notes = NotesStore.load(context).toMutableList()
                   val index = notes.indexOfFirst { it.id == id }
 
-                  if (index < 0) return
+                  if (index < 0) {
+                      Log.e(
+                          TAG,
+                          "Receiver не нашёл заметку. id=$id, firedAt=$firedAt"
+                      )
+                      return
+                  }
 
                   val note = notes[index]
-                  if (note.trashed || note.reminder == 0L) return
+
+                  if (note.trashed || note.reminder == 0L) {
+                      Log.w(
+                          TAG,
+                          "Receiver пропустил заметку: она в корзине " +
+                              "или напоминание отключено. id=$id"
+                      )
+                      return
+                  }
+
+                  val lateness = firedAt - note.reminder
+
+                  Log.i(
+                      TAG,
+                      "RECEIVER FIRED. id=$id, target=${note.reminder}, " +
+                          "actual=$firedAt, latenessMs=$lateness, " +
+                          "latenessSeconds=${lateness / 1000}"
+                  )
 
                   createChannel(context)
 
@@ -536,6 +615,11 @@ jobs:
                           context.checkSelfPermission(
                               Manifest.permission.POST_NOTIFICATIONS
                           ) == PackageManager.PERMISSION_GRANTED
+
+                  Log.i(
+                      TAG,
+                      "Проверка разрешения уведомлений. id=$id, allowed=$allowed"
+                  )
 
                   if (allowed) {
                       val openIntent = Intent(
@@ -571,8 +655,27 @@ jobs:
                           .setAutoCancel(true)
                           .build()
 
-                      context.getSystemService(NotificationManager::class.java)
-                          .notify(id.hashCode(), notification)
+                      try {
+                          context.getSystemService(NotificationManager::class.java)
+                              .notify(id.hashCode(), notification)
+
+                          Log.i(
+                              TAG,
+                              "Уведомление отправлено системе. id=$id, " +
+                                  "firedAt=$firedAt"
+                          )
+                      } catch (e: Exception) {
+                          Log.e(
+                              TAG,
+                              "Ошибка отправки уведомления. id=$id",
+                              e
+                          )
+                      }
+                  } else {
+                      Log.e(
+                          TAG,
+                          "Уведомление не отправлено: нет разрешения. id=$id"
+                      )
                   }
 
                   val next = when (note.repeat) {
@@ -594,6 +697,11 @@ jobs:
                   notes[index] = note.copy(reminder = next)
                   NotesStore.save(context, notes)
 
+                  Log.i(
+                      TAG,
+                      "Повтор напоминания обработан. id=$id, next=$next"
+                  )
+
                   if (next > System.currentTimeMillis()) {
                       scheduleReminder(context, notes[index])
                   }
@@ -606,6 +714,10 @@ jobs:
                       intent.action == Intent.ACTION_BOOT_COMPLETED ||
                       intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
                   ) {
+                      Log.i(
+                          TAG,
+                          "Получено событие восстановления: ${intent.action}"
+                      )
                       restoreReminders(context)
                   }
               }
@@ -932,7 +1044,28 @@ jobs:
                                   note.reminder >
                                   System.currentTimeMillis()
                               ) {
-                                  scheduleReminder(context, note)
+                                  val scheduled = scheduleReminder(context, note)
+
+                                  if (scheduled) {
+                                      Toast.makeText(
+                                          context,
+                                          "Напоминание запланировано",
+                                          Toast.LENGTH_SHORT
+                                      ).show()
+                                  } else {
+                                      Toast.makeText(
+                                          context,
+                                          "Не удалось запланировать напоминание",
+                                          Toast.LENGTH_LONG
+                                      ).show()
+                                  }
+
+                                  Log.i(
+                                      TAG,
+                                      "Сохранение заметки. id=${note.id}, " +
+                                          "scheduled=$scheduled, " +
+                                          "exactAlarmPermission=${hasExactAlarmPermission(context)}"
+                                  )
 
                                   if (Build.VERSION.SDK_INT >= 33 &&
                                       context.checkSelfPermission(
