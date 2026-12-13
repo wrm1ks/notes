@@ -1,4 +1,3 @@
-
 name: Build Notes APK
 
 on:
@@ -40,6 +39,12 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/wrm1ks/notes
           mkdir -p app/src/main/res/values
+
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          kotlin.code.style=official
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          EOF
 
           cat > settings.gradle.kts <<'EOF'
           pluginManagement {
@@ -120,14 +125,14 @@ jobs:
 
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
 
               <application
                   android:allowBackup="true"
                   android:label="@string/app_name"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar"
-                  android:usesCleartextTraffic="false">
+                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
                   <activity
                       android:name=".MainActivity"
@@ -150,6 +155,7 @@ jobs:
                           <action android:name="android.intent.action.BOOT_COMPLETED"/>
                       </intent-filter>
                   </receiver>
+
               </application>
           </manifest>
           EOF
@@ -157,8 +163,19 @@ jobs:
           cat > app/src/main/java/com/wrm1ks/notes/MainActivity.kt <<'EOF'
           package com.wrm1ks.notes
 
-          import android.app.*
-          import android.content.*
+          import android.Manifest
+          import android.app.AlarmManager
+          import android.app.DatePickerDialog
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.TimePickerDialog
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.os.Build
           import android.os.Bundle
           import androidx.activity.ComponentActivity
           import androidx.activity.compose.setContent
@@ -173,7 +190,8 @@ jobs:
           import androidx.compose.material.icons.filled.*
           import androidx.compose.material3.*
           import androidx.compose.runtime.*
-          import androidx.compose.ui.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
           import androidx.compose.ui.graphics.Color
           import androidx.compose.ui.platform.LocalContext
           import androidx.compose.ui.text.font.FontWeight
@@ -181,7 +199,13 @@ jobs:
           import androidx.compose.ui.unit.sp
           import org.json.JSONArray
           import org.json.JSONObject
+          import java.text.SimpleDateFormat
           import java.util.Calendar
+          import java.util.Date
+          import java.util.Locale
+          import java.util.UUID
+
+          private const val CHANNEL_ID = "notes_reminders"
 
           data class Note(
               val id: String,
@@ -199,11 +223,14 @@ jobs:
           object NotesStore {
               private const val FILE = "notes_data"
 
+              fun prefs(context: Context) =
+                  context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
               fun load(context: Context): List<Note> {
                   return try {
-                      val raw = context.getSharedPreferences(FILE, 0)
-                          .getString("items", "[]") ?: "[]"
+                      val raw = prefs(context).getString("items", "[]") ?: "[]"
                       val array = JSONArray(raw)
+
                       (0 until array.length()).map { i ->
                           val o = array.getJSONObject(i)
                           Note(
@@ -226,6 +253,7 @@ jobs:
 
               fun save(context: Context, notes: List<Note>) {
                   val array = JSONArray()
+
                   notes.forEach { n ->
                       array.put(JSONObject().apply {
                           put("id", n.id)
@@ -240,44 +268,41 @@ jobs:
                           put("repeat", n.repeat)
                       })
                   }
-                  context.getSharedPreferences(FILE, 0).edit()
-                      .putString("items", array.toString()).apply()
-              }
 
-              fun prefs(context: Context) =
-                  context.getSharedPreferences(FILE, 0)
-          }
-
-          class MainActivity : ComponentActivity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  createChannel(this)
-                  setContent { NotesApp() }
+                  prefs(context).edit()
+                      .putString("items", array.toString())
+                      .apply()
               }
           }
 
           fun createChannel(context: Context) {
-              val manager = context.getSystemService(NotificationManager::class.java)
-              manager.createNotificationChannel(
-                  NotificationChannel(
-                      "notes_reminders",
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                  val channel = NotificationChannel(
+                      CHANNEL_ID,
                       "Напоминания",
                       NotificationManager.IMPORTANCE_HIGH
                   )
-              )
+                  context.getSystemService(NotificationManager::class.java)
+                      .createNotificationChannel(channel)
+              }
           }
 
           fun scheduleReminder(context: Context, note: Note) {
               if (note.reminder <= System.currentTimeMillis()) return
+
               val intent = Intent(context, ReminderReceiver::class.java)
                   .putExtra("id", note.id)
+
               val pending = PendingIntent.getBroadcast(
                   context,
                   note.id.hashCode(),
                   intent,
-                  PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  PendingIntent.FLAG_UPDATE_CURRENT or
+                      PendingIntent.FLAG_IMMUTABLE
               )
+
               val alarm = context.getSystemService(AlarmManager::class.java)
+
               alarm.setAndAllowWhileIdle(
                   AlarmManager.RTC_WAKEUP,
                   note.reminder,
@@ -288,14 +313,27 @@ jobs:
           fun cancelReminder(context: Context, note: Note) {
               val intent = Intent(context, ReminderReceiver::class.java)
                   .putExtra("id", note.id)
+
               val pending = PendingIntent.getBroadcast(
                   context,
                   note.id.hashCode(),
                   intent,
-                  PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                  PendingIntent.FLAG_UPDATE_CURRENT or
+                      PendingIntent.FLAG_IMMUTABLE
               )
+
               context.getSystemService(AlarmManager::class.java)
                   .cancel(pending)
+          }
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  createChannel(this)
+                  setContent {
+                      NotesApp()
+                  }
+              }
           }
 
           class ReminderReceiver : BroadcastReceiver() {
@@ -303,6 +341,7 @@ jobs:
                   val id = intent.getStringExtra("id") ?: return
                   val notes = NotesStore.load(context).toMutableList()
                   val index = notes.indexOfFirst { it.id == id }
+
                   if (index < 0) return
 
                   val note = notes[index]
@@ -310,37 +349,56 @@ jobs:
 
                   createChannel(context)
 
-                  val notification = Notification.Builder(context, "notes_reminders")
-                      .setSmallIcon(android.R.drawable.ic_dialog_info)
-                      .setContentTitle(
-                          if (note.title.isBlank()) "Напоминание" else note.title
-                      )
-                      .setContentText(note.body.ifBlank { "Пора открыть заметку" })
-                      .setAutoCancel(true)
-                      .build()
+                  if (
+                      Build.VERSION.SDK_INT < 33 ||
+                      context.checkSelfPermission(
+                          Manifest.permission.POST_NOTIFICATIONS
+                      ) == PackageManager.PERMISSION_GRANTED
+                  ) {
+                      val notification = Notification.Builder(context, CHANNEL_ID)
+                          .setSmallIcon(android.R.drawable.ic_dialog_info)
+                          .setContentTitle(
+                              note.title.ifBlank { "Напоминание" }
+                          )
+                          .setContentText(
+                              note.body.ifBlank { "Пора открыть заметку" }
+                          )
+                          .setAutoCancel(true)
+                          .build()
 
-                  context.getSystemService(NotificationManager::class.java)
-                      .notify(id.hashCode(), notification)
+                      context.getSystemService(NotificationManager::class.java)
+                          .notify(id.hashCode(), notification)
+                  }
 
                   val next = when (note.repeat) {
-                      "Ежедневно" -> note.reminder + 24L * 60 * 60 * 1000
-                      "Еженедельно" -> note.reminder + 7L * 24 * 60 * 60 * 1000
+                      "Ежедневно" ->
+                          note.reminder + 24L * 60 * 60 * 1000
+                      "Еженедельно" ->
+                          note.reminder + 7L * 24 * 60 * 60 * 1000
                       else -> 0L
                   }
 
                   notes[index] = note.copy(reminder = next)
                   NotesStore.save(context, notes)
 
-                  if (next > 0) scheduleReminder(context, notes[index])
+                  if (next > 0) {
+                      scheduleReminder(context, notes[index])
+                  }
               }
           }
 
           class BootReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
                   if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
-                  NotesStore.load(context).filter {
-                      it.reminder > System.currentTimeMillis() && !it.trashed
-                  }.forEach { scheduleReminder(context, it) }
+
+                  NotesStore.load(context)
+                      .filter {
+                          it.reminder > System.currentTimeMillis() &&
+                              !it.trashed
+                      }
+                      .forEach {
+                          scheduleReminder(context, it)
+                      }
               }
           }
 
@@ -348,7 +406,10 @@ jobs:
           @Composable
           fun NotesApp() {
               val context = LocalContext.current
-              var notes by remember { mutableStateOf(NotesStore.load(context)) }
+
+              var notes by remember {
+                  mutableStateOf(NotesStore.load(context))
+              }
               var search by remember { mutableStateOf("") }
               var filter by remember { mutableStateOf("Все") }
               var editing by remember { mutableStateOf<Note?>(null) }
@@ -382,7 +443,10 @@ jobs:
                           it.body.contains(search, true) ||
                           it.category.contains(search, true)
                   }
-                  .sortedByDescending { it.pinned }
+                  .sortedWith(
+                      compareByDescending<Note> { it.pinned }
+                          .thenByDescending { it.id }
+                  )
 
               MaterialTheme(
                   colorScheme = if (dark) darkColorScheme() else lightColorScheme()
@@ -392,7 +456,10 @@ jobs:
                           TopAppBar(
                               title = {
                                   Column {
-                                      Text("Заметки", fontWeight = FontWeight.Bold)
+                                      Text(
+                                          "Заметки",
+                                          fontWeight = FontWeight.Bold
+                                      )
                                       Text(
                                           when (filter) {
                                               "Архив" -> "Архив"
@@ -400,13 +467,19 @@ jobs:
                                               else -> "Твои записи"
                                           },
                                           fontSize = 12.sp,
-                                          color = MaterialTheme.colorScheme.onSurfaceVariant
+                                          color = MaterialTheme.colorScheme
+                                              .onSurfaceVariant
                                       )
                                   }
                               },
                               actions = {
-                                  IconButton(onClick = { showSettings = true }) {
-                                      Icon(Icons.Default.Settings, "Настройки")
+                                  IconButton(
+                                      onClick = { showSettings = true }
+                                  ) {
+                                      Icon(
+                                          Icons.Default.Settings,
+                                          "Настройки"
+                                      )
                                   }
                               }
                           )
@@ -425,7 +498,8 @@ jobs:
                       }
                   ) { padding ->
                       Column(
-                          Modifier.fillMaxSize()
+                          Modifier
+                              .fillMaxSize()
                               .padding(padding)
                               .padding(horizontal = 16.dp)
                       ) {
@@ -443,12 +517,15 @@ jobs:
 
                           Spacer(Modifier.height(12.dp))
 
-                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                              listOf("Все", "Архив", "Корзина").forEach { item ->
+                          Row(
+                              horizontalArrangement =
+                                  Arrangement.spacedBy(8.dp)
+                          ) {
+                              listOf("Все", "Архив", "Корзина").forEach {
                                   FilterChip(
-                                      selected = filter == item,
-                                      onClick = { filter = item },
-                                      label = { Text(item) }
+                                      selected = filter == it,
+                                      onClick = { filter = it },
+                                      label = { Text(it) }
                                   )
                               }
                           }
@@ -461,19 +538,24 @@ jobs:
                                   contentAlignment = Alignment.Center
                               ) {
                                   Text(
-                                      if (search.isNotBlank()) "Ничего не найдено"
+                                      if (search.isNotBlank())
+                                          "Ничего не найдено"
                                       else "Здесь пока пусто",
-                                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                                      color = MaterialTheme.colorScheme
+                                          .onSurfaceVariant
                                   )
                               }
                           } else {
                               LazyColumn(
-                                  verticalArrangement = Arrangement.spacedBy(10.dp),
-                                  contentPadding = PaddingValues(bottom = 90.dp)
+                                  verticalArrangement =
+                                      Arrangement.spacedBy(10.dp),
+                                  contentPadding =
+                                      PaddingValues(bottom = 90.dp)
                               ) {
                                   items(visible, key = { it.id }) { note ->
                                       NoteCard(
                                           note = note,
+                                          inTrash = filter == "Корзина",
                                           onOpen = {
                                               editing = note
                                               showEditor = true
@@ -481,24 +563,37 @@ jobs:
                                           onPin = {
                                               update(notes.map {
                                                   if (it.id == note.id)
-                                                      it.copy(pinned = !it.pinned)
+                                                      it.copy(
+                                                          pinned = !it.pinned
+                                                      )
                                                   else it
                                               })
                                           },
                                           onArchive = {
                                               update(notes.map {
                                                   if (it.id == note.id)
-                                                      it.copy(archived = !it.archived)
+                                                      it.copy(
+                                                          archived = !it.archived
+                                                      )
                                                   else it
                                               })
                                           },
                                           onDelete = {
                                               if (filter == "Корзина") {
-                                                  update(notes.filterNot { it.id == note.id })
+                                                  cancelReminder(context, note)
+                                                  update(
+                                                      notes.filterNot {
+                                                          it.id == note.id
+                                                      }
+                                                  )
                                               } else {
+                                                  cancelReminder(context, note)
                                                   update(notes.map {
                                                       if (it.id == note.id)
-                                                          it.copy(trashed = true)
+                                                          it.copy(
+                                                              trashed = true,
+                                                              reminder = 0L
+                                                          )
                                                       else it
                                                   })
                                               }
@@ -506,11 +601,13 @@ jobs:
                                           onRestore = {
                                               update(notes.map {
                                                   if (it.id == note.id)
-                                                      it.copy(trashed = false, archived = false)
+                                                      it.copy(
+                                                          trashed = false,
+                                                          archived = false
+                                                      )
                                                   else it
                                               })
-                                          },
-                                          inTrash = filter == "Корзина"
+                                          }
                                       )
                                   }
                               }
@@ -521,73 +618,107 @@ jobs:
                   if (showEditor) {
                       NoteEditor(
                           initial = editing,
-                          onDismiss = { showEditor = false },
+                          onDismiss = {
+                              showEditor = false
+                          },
                           onSave = { note ->
                               val old = notes.find { it.id == note.id }
-                              if (old != null && old.reminder != note.reminder) {
+
+                              if (
+                                  old != null &&
+                                  old.reminder != note.reminder
+                              ) {
                                   cancelReminder(context, old)
                               }
+
                               val updated = if (old == null) {
                                   notes + note
                               } else {
-                                  notes.map { if (it.id == note.id) note else it }
+                                  notes.map {
+                                      if (it.id == note.id) note else it
+                                  }
                               }
+
                               update(updated)
-                              if (note.reminder > System.currentTimeMillis()) {
+
+                              if (
+                                  note.reminder > System.currentTimeMillis()
+                              ) {
                                   scheduleReminder(context, note)
-                                  if (android.os.Build.VERSION.SDK_INT >= 33) {
+
+                                  if (Build.VERSION.SDK_INT >= 33) {
                                       permission.launch(
-                                          android.Manifest.permission.POST_NOTIFICATIONS
+                                          Manifest.permission.POST_NOTIFICATIONS
                                       )
                                   }
                               }
+
                               showEditor = false
                           }
                       )
                   }
 
                   if (showSettings) {
-                      AlertDialog(
-                          onDismissRequest = { showSettings = false },
+                      androidx.compose.material3.AlertDialog(
+                          onDismissRequest = {
+                              showSettings = false
+                          },
                           title = { Text("Настройки") },
                           text = {
-                              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                  Text("Оформление", fontWeight = FontWeight.Bold)
+                              Column(
+                                  verticalArrangement =
+                                      Arrangement.spacedBy(12.dp)
+                              ) {
+                                  Text(
+                                      "Оформление",
+                                      fontWeight = FontWeight.Bold
+                                  )
+
                                   listOf(
                                       "Светлая" to false,
                                       "Тёмная" to true
                                   ).forEach { (name, value) ->
                                       Row(
-                                          Modifier.fillMaxWidth()
+                                          Modifier
+                                              .fillMaxWidth()
                                               .clickable {
                                                   dark = value
-                                                  NotesStore.prefs(context).edit()
-                                                      .putBoolean("dark", value).apply()
+                                                  NotesStore.prefs(context)
+                                                      .edit()
+                                                      .putBoolean("dark", value)
+                                                      .apply()
                                               }
                                               .padding(8.dp),
-                                          verticalAlignment = Alignment.CenterVertically
+                                          verticalAlignment =
+                                              Alignment.CenterVertically
                                       ) {
                                           RadioButton(
                                               selected = dark == value,
                                               onClick = {
                                                   dark = value
-                                                  NotesStore.prefs(context).edit()
-                                                      .putBoolean("dark", value).apply()
+                                                  NotesStore.prefs(context)
+                                                      .edit()
+                                                      .putBoolean("dark", value)
+                                                      .apply()
                                               }
                                           )
                                           Text(name)
                                       }
                                   }
+
                                   Text(
                                       "Заметки хранятся на устройстве. " +
                                           "Приложение работает без интернета.",
-                                      color = MaterialTheme.colorScheme.onSurfaceVariant
+                                      color = MaterialTheme.colorScheme
+                                          .onSurfaceVariant
                                   )
                                   Text("Версия 1.0")
                               }
                           },
                           confirmButton = {
-                              TextButton(onClick = { showSettings = false }) {
+                              TextButton(
+                                  onClick = { showSettings = false }
+                              ) {
                                   Text("Готово")
                               }
                           }
@@ -599,12 +730,12 @@ jobs:
           @Composable
           fun NoteCard(
               note: Note,
+              inTrash: Boolean,
               onOpen: () -> Unit,
               onPin: () -> Unit,
               onArchive: () -> Unit,
               onDelete: () -> Unit,
-              onRestore: () -> Unit,
-              inTrash: Boolean
+              onRestore: () -> Unit
           ) {
               val colors = listOf(
                   Color(0xFFFFF0C2),
@@ -613,24 +744,36 @@ jobs:
                   Color(0xFFF2DFFF),
                   Color(0xFFFFDFE4)
               )
+
               val bg = colors[note.color.coerceIn(0, colors.lastIndex)]
 
               Card(
-                  modifier = Modifier.fillMaxWidth().clickable { onOpen() },
+                  modifier = Modifier
+                      .fillMaxWidth()
+                      .clickable { onOpen() },
                   shape = RoundedCornerShape(20.dp),
                   colors = CardDefaults.cardColors(
-                      containerColor = if (MaterialTheme.colorScheme.surface ==
-                          Color.White) bg else MaterialTheme.colorScheme.surfaceVariant
+                      containerColor = if (
+                          !MaterialTheme.colorScheme
+                              .isLight
+                      ) {
+                          MaterialTheme.colorScheme.surfaceVariant
+                      } else {
+                          bg
+                      }
                   )
               ) {
                   Column(Modifier.padding(16.dp)) {
-                      Row(verticalAlignment = Alignment.CenterVertically) {
+                      Row(
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
                           Text(
                               note.title.ifBlank { "Без названия" },
                               modifier = Modifier.weight(1f),
                               fontWeight = FontWeight.Bold,
                               fontSize = 17.sp
                           )
+
                           if (note.pinned && !inTrash) {
                               Icon(Icons.Default.PushPin, "Закреплено")
                           }
@@ -641,19 +784,21 @@ jobs:
                           Text(
                               note.body,
                               maxLines = 4,
-                              color = Color(0xFF555555)
+                              color = MaterialTheme.colorScheme.onSurface
                           )
                       }
 
                       Spacer(Modifier.height(8.dp))
 
-                      Row(verticalAlignment = Alignment.CenterVertically) {
+                      Row(
+                          verticalAlignment = Alignment.CenterVertically
+                      ) {
                           Text(
                               note.category.ifBlank { "Без категории" },
                               fontSize = 12.sp,
-                              color = Color(0xFF555555),
                               modifier = Modifier.weight(1f)
                           )
+
                           if (note.reminder > 0) {
                               Icon(
                                   Icons.Default.Notifications,
@@ -669,20 +814,32 @@ jobs:
                       ) {
                           if (inTrash) {
                               IconButton(onClick = onRestore) {
-                                  Icon(Icons.Default.Restore, "Восстановить")
+                                  Icon(
+                                      Icons.Default.Restore,
+                                      "Восстановить"
+                                  )
                               }
                           } else {
                               IconButton(onClick = onPin) {
-                                  Icon(Icons.Default.PushPin, "Закрепить")
+                                  Icon(
+                                      Icons.Default.PushPin,
+                                      "Закрепить"
+                                  )
                               }
                               IconButton(onClick = onArchive) {
-                                  Icon(Icons.Default.Archive, "Архив")
+                                  Icon(
+                                      Icons.Default.Archive,
+                                      "Архив"
+                                  )
                               }
                           }
+
                           IconButton(onClick = onDelete) {
                               Icon(
                                   Icons.Default.Delete,
-                                  if (inTrash) "Удалить навсегда" else "В корзину"
+                                  if (inTrash)
+                                      "Удалить навсегда"
+                                  else "В корзину"
                               )
                           }
                       }
@@ -697,26 +854,43 @@ jobs:
               onSave: (Note) -> Unit
           ) {
               val context = LocalContext.current
-              var title by remember { mutableStateOf(initial?.title ?: "") }
-              var body by remember { mutableStateOf(initial?.body ?: "") }
+
+              var title by remember {
+                  mutableStateOf(initial?.title ?: "")
+              }
+              var body by remember {
+                  mutableStateOf(initial?.body ?: "")
+              }
               var category by remember {
                   mutableStateOf(initial?.category ?: "Личное")
               }
-              var color by remember { mutableIntStateOf(initial?.color ?: 0) }
-              var reminder by remember { mutableLongStateOf(initial?.reminder ?: 0L) }
+              var color by remember {
+                  mutableIntStateOf(initial?.color ?: 0)
+              }
+              var reminder by remember {
+                  mutableLongStateOf(initial?.reminder ?: 0L)
+              }
               var repeat by remember {
                   mutableStateOf(initial?.repeat ?: "Нет")
               }
+              var expanded by remember {
+                  mutableStateOf(false)
+              }
 
-              AlertDialog(
+              androidx.compose.material3.AlertDialog(
                   onDismissRequest = onDismiss,
                   title = {
-                      Text(if (initial == null) "Новая заметка" else "Редактирование")
+                      Text(
+                          if (initial == null)
+                              "Новая заметка"
+                          else "Редактирование"
+                      )
                   },
                   text = {
                       Column(
                           Modifier.verticalScroll(rememberScrollState()),
-                          verticalArrangement = Arrangement.spacedBy(10.dp)
+                          verticalArrangement =
+                              Arrangement.spacedBy(10.dp)
                       ) {
                           OutlinedTextField(
                               value = title,
@@ -724,12 +898,14 @@ jobs:
                               label = { Text("Заголовок") },
                               singleLine = true
                           )
+
                           OutlinedTextField(
                               value = body,
                               onValueChange = { body = it },
                               label = { Text("Текст заметки") },
                               minLines = 4
                           )
+
                           OutlinedTextField(
                               value = category,
                               onValueChange = { category = it },
@@ -737,8 +913,15 @@ jobs:
                               singleLine = true
                           )
 
-                          Text("Цвет карточки", fontWeight = FontWeight.Bold)
-                          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                          Text(
+                              "Цвет карточки",
+                              fontWeight = FontWeight.Bold
+                          )
+
+                          Row(
+                              horizontalArrangement =
+                                  Arrangement.spacedBy(8.dp)
+                          ) {
                               val colors = listOf(
                                   Color(0xFFFFF0C2),
                                   Color(0xFFDDF4E4),
@@ -746,17 +929,26 @@ jobs:
                                   Color(0xFFF2DFFF),
                                   Color(0xFFFFDFE4)
                               )
+
                               colors.forEachIndexed { index, c ->
                                   Box(
-                                      Modifier.size(32.dp)
-                                          .background(c, RoundedCornerShape(10.dp))
+                                      Modifier
+                                          .size(32.dp)
+                                          .background(
+                                              c,
+                                              RoundedCornerShape(10.dp)
+                                          )
                                           .border(
-                                              if (color == index) 3.dp else 1.dp,
-                                              if (color == index) MaterialTheme.colorScheme.primary
+                                              if (color == index) 3.dp
+                                              else 1.dp,
+                                              if (color == index)
+                                                  MaterialTheme.colorScheme.primary
                                               else Color.Gray,
                                               RoundedCornerShape(10.dp)
                                           )
-                                          .clickable { color = index }
+                                          .clickable {
+                                              color = index
+                                          }
                                   )
                               }
                           }
@@ -764,19 +956,35 @@ jobs:
                           OutlinedButton(
                               onClick = {
                                   val now = Calendar.getInstance()
+
                                   DatePickerDialog(
                                       context,
                                       { _, year, month, day ->
-                                          val selected = Calendar.getInstance().apply {
-                                              set(year, month, day)
-                                          }
+                                          val selected =
+                                              Calendar.getInstance().apply {
+                                                  set(
+                                                      year,
+                                                      month,
+                                                      day,
+                                                      0,
+                                                      0,
+                                                      0
+                                                  )
+                                              }
+
                                           TimePickerDialog(
                                               context,
                                               { _, hour, minute ->
-                                                  selected.set(Calendar.HOUR_OF_DAY, hour)
-                                                  selected.set(Calendar.MINUTE, minute)
-                                                  selected.set(Calendar.SECOND, 0)
-                                                  reminder = selected.timeInMillis
+                                                  selected.set(
+                                                      Calendar.HOUR_OF_DAY,
+                                                      hour
+                                                  )
+                                                  selected.set(
+                                                      Calendar.MINUTE,
+                                                      minute
+                                                  )
+                                                  reminder =
+                                                      selected.timeInMillis
                                               },
                                               now.get(Calendar.HOUR_OF_DAY),
                                               now.get(Calendar.MINUTE),
@@ -790,47 +998,70 @@ jobs:
                               },
                               modifier = Modifier.fillMaxWidth()
                           ) {
-                              Icon(Icons.Default.Notifications, null)
+                              Icon(
+                                  Icons.Default.Notifications,
+                                  null
+                              )
                               Spacer(Modifier.width(8.dp))
                               Text(
-                                  if (reminder == 0L) "Добавить напоминание"
+                                  if (reminder == 0L)
+                                      "Добавить напоминание"
                                   else "Изменить напоминание"
                               )
                           }
 
                           if (reminder > 0) {
                               Text(
-                                  java.text.SimpleDateFormat(
+                                  SimpleDateFormat(
                                       "dd.MM.yyyy HH:mm",
-                                      java.util.Locale.getDefault()
-                                  ).format(java.util.Date(reminder))
+                                      Locale.getDefault()
+                                  ).format(Date(reminder))
                               )
-                              Row(verticalAlignment = Alignment.CenterVertically) {
+
+                              Row(
+                                  verticalAlignment =
+                                      Alignment.CenterVertically
+                              ) {
                                   Text("Повтор:")
-                                  Spacer(Modifier.width(8.dp))
-                                  var expanded by remember { mutableStateOf(false) }
+
                                   Box {
-                                      TextButton(onClick = { expanded = true }) {
+                                      TextButton(
+                                          onClick = {
+                                              expanded = true
+                                          }
+                                      ) {
                                           Text(repeat)
                                       }
+
                                       DropdownMenu(
                                           expanded = expanded,
-                                          onDismissRequest = { expanded = false }
+                                          onDismissRequest = {
+                                              expanded = false
+                                          }
                                       ) {
-                                          listOf("Нет", "Ежедневно", "Еженедельно")
-                                              .forEach {
-                                                  DropdownMenuItem(
-                                                      text = { Text(it) },
-                                                      onClick = {
-                                                          repeat = it
-                                                          expanded = false
-                                                      }
-                                                  )
-                                              }
+                                          listOf(
+                                              "Нет",
+                                              "Ежедневно",
+                                              "Еженедельно"
+                                          ).forEach {
+                                              DropdownMenuItem(
+                                                  text = { Text(it) },
+                                                  onClick = {
+                                                      repeat = it
+                                                      expanded = false
+                                                  }
+                                              )
+                                          }
                                       }
                                   }
                               }
-                              TextButton(onClick = { reminder = 0L; repeat = "Нет" }) {
+
+                              TextButton(
+                                  onClick = {
+                                      reminder = 0L
+                                      repeat = "Нет"
+                                  }
+                              ) {
                                   Text("Убрать напоминание")
                               }
                           }
@@ -839,7 +1070,9 @@ jobs:
                   confirmButton = {
                       TextButton(
                           onClick = {
-                              val id = initial?.id ?: java.util.UUID.randomUUID().toString()
+                              val id = initial?.id
+                                  ?: UUID.randomUUID().toString()
+
                               onSave(
                                   Note(
                                       id = id,
@@ -855,10 +1088,14 @@ jobs:
                                   )
                               )
                           }
-                      ) { Text("Сохранить") }
+                      ) {
+                          Text("Сохранить")
+                      }
                   },
                   dismissButton = {
-                      TextButton(onClick = onDismiss) { Text("Отмена") }
+                      TextButton(onClick = onDismiss) {
+                          Text("Отмена")
+                      }
                   }
               )
           }
