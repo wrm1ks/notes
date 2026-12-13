@@ -39,6 +39,9 @@ jobs:
         run: |
           mkdir -p app/src/main/java/com/wrm1ks/notes
           mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/mipmap-anydpi
+          mkdir -p app/src/main/res/mipmap-anydpi-v26
 
           cat > gradle.properties <<'EOF'
           android.useAndroidX=true
@@ -88,8 +91,8 @@ jobs:
                   applicationId = "com.wrm1ks.notes"
                   minSdk = 23
                   targetSdk = 35
-                  versionCode = 2
-                  versionName = "2.0"
+                  versionCode = 4
+                  versionName = "2.1.1"
               }
 
               buildFeatures {
@@ -124,15 +127,94 @@ jobs:
           </resources>
           EOF
 
+          cat > app/src/main/res/values/colors.xml <<'EOF'
+          <resources>
+              <color name="notes_icon_background">#6750A4</color>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_notes_foreground.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M30,20h34l16,16v49c0,4 -3,7 -7,7H30c-4,0 -7,-3 -7,-7V27c0,-4 3,-7 7,-7z"/>
+
+              <path
+                  android:fillColor="#FFE9E2FF"
+                  android:pathData="M64,20v13c0,3 2,5 5,5h11z"/>
+
+              <path
+                  android:fillColor="#FF6750A4"
+                  android:pathData="M36,47h32v4H36zM36,59h32v4H36zM36,71h23v4H36z"/>
+
+              <path
+                  android:fillColor="#FFFFB86B"
+                  android:pathData="M72,65l8,8 -16,16 -9,2 2,-9z"/>
+
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi/ic_launcher.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="48dp"
+              android:height="48dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+
+              <path
+                  android:fillColor="#6750A4"
+                  android:pathData="M0,0h108v108h-108z"/>
+
+              <path
+                  android:fillColor="#FFFFFFFF"
+                  android:pathData="M30,20h34l16,16v49c0,4 -3,7 -7,7H30c-4,0 -7,-3 -7,-7V27c0,-4 3,-7 7,-7z"/>
+
+              <path
+                  android:fillColor="#FFE9E2FF"
+                  android:pathData="M64,20v13c0,3 2,5 5,5h11z"/>
+
+              <path
+                  android:fillColor="#FF6750A4"
+                  android:pathData="M36,47h32v4H36zM36,59h32v4H36zM36,71h23v4H36z"/>
+
+              <path
+                  android:fillColor="#FFFFB86B"
+                  android:pathData="M72,65l8,8 -16,16 -9,2 2,-9z"/>
+
+          </vector>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/notes_icon_background"/>
+              <foreground android:drawable="@drawable/ic_notes_foreground"/>
+          </adaptive-icon>
+          EOF
+
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/notes_icon_background"/>
+              <foreground android:drawable="@drawable/ic_notes_foreground"/>
+          </adaptive-icon>
+          EOF
+
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
 
               <application
                   android:allowBackup="true"
                   android:label="@string/app_name"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
                   <activity
@@ -154,6 +236,7 @@ jobs:
                       android:exported="false">
                       <intent-filter>
                           <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                       </intent-filter>
                   </receiver>
 
@@ -166,18 +249,18 @@ jobs:
 
           import android.Manifest
           import android.app.AlarmManager
-          import android.app.DatePickerDialog
           import android.app.Notification
           import android.app.NotificationChannel
           import android.app.NotificationManager
           import android.app.PendingIntent
-          import android.app.TimePickerDialog
           import android.content.BroadcastReceiver
           import android.content.Context
           import android.content.Intent
           import android.content.pm.PackageManager
+          import android.net.Uri
           import android.os.Build
           import android.os.Bundle
+          import android.provider.Settings
           import androidx.activity.ComponentActivity
           import androidx.activity.compose.setContent
           import androidx.activity.compose.rememberLauncherForActivityResult
@@ -213,6 +296,7 @@ jobs:
           import java.util.Calendar
           import java.util.Date
           import java.util.Locale
+          import java.util.TimeZone
           import java.util.UUID
 
           private const val CHANNEL_ID = "notes_reminders"
@@ -349,17 +433,45 @@ jobs:
               )
           }
 
+          fun hasExactAlarmPermission(context: Context): Boolean {
+              if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                  return true
+              }
+
+              val alarm = context.getSystemService(AlarmManager::class.java)
+              return alarm.canScheduleExactAlarms()
+          }
+
           fun scheduleReminder(context: Context, note: Note) {
               if (note.reminder <= System.currentTimeMillis()) return
               if (note.trashed) return
 
               val alarm = context.getSystemService(AlarmManager::class.java)
+              val pendingIntent = reminderPendingIntent(context, note)
 
-              alarm.setAndAllowWhileIdle(
-                  AlarmManager.RTC_WAKEUP,
-                  note.reminder,
-                  reminderPendingIntent(context, note)
-              )
+              try {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                      alarm.canScheduleExactAlarms()
+                  ) {
+                      alarm.setExactAndAllowWhileIdle(
+                          AlarmManager.RTC_WAKEUP,
+                          note.reminder,
+                          pendingIntent
+                      )
+                  } else {
+                      alarm.setAndAllowWhileIdle(
+                          AlarmManager.RTC_WAKEUP,
+                          note.reminder,
+                          pendingIntent
+                      )
+                  }
+              } catch (_: SecurityException) {
+                  alarm.setAndAllowWhileIdle(
+                      AlarmManager.RTC_WAKEUP,
+                      note.reminder,
+                      pendingIntent
+                  )
+              }
           }
 
           fun cancelReminder(context: Context, note: Note) {
@@ -377,6 +489,7 @@ jobs:
           }
 
           class MainActivity : ComponentActivity() {
+
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
 
@@ -385,6 +498,35 @@ jobs:
 
                   setContent {
                       NotesApp()
+                  }
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  restoreReminders(this)
+              }
+
+              fun openExactAlarmSettings() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                      !hasExactAlarmPermission(this)
+                  ) {
+                      try {
+                          val intent = Intent(
+                              Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                              Uri.parse("package:$packageName")
+                          )
+                          startActivity(intent)
+                      } catch (_: Exception) {
+                          try {
+                              startActivity(
+                                  Intent(
+                                      Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                      Uri.parse("package:$packageName")
+                                  )
+                              )
+                          } catch (_: Exception) {
+                          }
+                      }
                   }
               }
           }
@@ -473,7 +615,10 @@ jobs:
 
           class BootReceiver : BroadcastReceiver() {
               override fun onReceive(context: Context, intent: Intent) {
-                  if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
+                  if (
+                      intent.action == Intent.ACTION_BOOT_COMPLETED ||
+                      intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+                  ) {
                       restoreReminders(context)
                   }
               }
@@ -506,9 +651,15 @@ jobs:
                   )
               }
 
+              var showAlarmHelp by remember { mutableStateOf(false) }
+
               val permission = rememberLauncherForActivityResult(
                   ActivityResultContracts.RequestPermission()
-              ) { }
+              ) { granted ->
+                  if (!granted) {
+                      showAlarmHelp = true
+                  }
+              }
 
               fun update(list: List<Note>) {
                   notes = list
@@ -741,6 +892,7 @@ jobs:
                                                               else it
                                                           }
                                                       )
+                                                      cancelReminder(context, note)
                                                   }
                                               },
                                               onRestore = {
@@ -790,14 +942,64 @@ jobs:
                               ) {
                                   scheduleReminder(context, note)
 
-                                  if (Build.VERSION.SDK_INT >= 33) {
+                                  if (Build.VERSION.SDK_INT >= 33 &&
+                                      context.checkSelfPermission(
+                                          Manifest.permission.POST_NOTIFICATIONS
+                                      ) != PackageManager.PERMISSION_GRANTED
+                                  ) {
                                       permission.launch(
                                           Manifest.permission.POST_NOTIFICATIONS
                                       )
                                   }
+
+                                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                                      !hasExactAlarmPermission(context)
+                                  ) {
+                                      showAlarmHelp = true
+                                  }
                               }
 
                               showEditor = false
+                          }
+                      )
+                  }
+
+                  if (showAlarmHelp) {
+                      AlertDialog(
+                          onDismissRequest = {
+                              showAlarmHelp = false
+                          },
+                          title = {
+                              Text("Разрешения для напоминаний")
+                          },
+                          text = {
+                              Text(
+                                  "Чтобы напоминания срабатывали точнее, " +
+                                      "разреши приложению устанавливать точные будильники. " +
+                                      "Без этого Android может задерживать уведомления. " +
+                                      "Также разреши уведомления в настройках приложения."
+                              )
+                          },
+                          confirmButton = {
+                              TextButton(
+                                  onClick = {
+                                      showAlarmHelp = false
+                                      if (context is MainActivity) {
+                                          context.openExactAlarmSettings()
+                                      }
+                                  }
+                              ) {
+                                  Text("Открыть настройки")
+                              }
+                          },
+                          dismissButton = {
+                              TextButton(
+                                  onClick = {
+                                      showAlarmHelp = false
+                                  }
+                              ) {
+                                  Text("Позже")
+                              }
                           }
                       )
                   }
@@ -929,7 +1131,7 @@ jobs:
                                       color = MaterialTheme.colorScheme
                                           .onSurfaceVariant
                                   )
-                                  Text("Notes 2.0")
+                                  Text("Notes 2.1.1")
                               }
                           },
                           confirmButton = {
@@ -1104,6 +1306,7 @@ jobs:
               }
           }
 
+          @OptIn(ExperimentalMaterial3Api::class)
           @Composable
           fun NoteEditor(
               initial: Note?,
@@ -1137,6 +1340,13 @@ jobs:
                   mutableStateOf(false)
               }
 
+              var showDatePicker by remember {
+                  mutableStateOf(false)
+              }
+              var showTimePicker by remember {
+                  mutableStateOf(false)
+              }
+
               val dateFormat = remember {
                   SimpleDateFormat(
                       "EEEE, d MMMM yyyy",
@@ -1151,55 +1361,72 @@ jobs:
                   )
               }
 
-              fun openDatePicker() {
-                  val calendar = Calendar.getInstance().apply {
+              fun localDateToUtcMillis(calendar: Calendar): Long {
+                  val utc = Calendar.getInstance(
+                      TimeZone.getTimeZone("UTC")
+                  )
+                  utc.clear()
+                  utc.set(
+                      calendar.get(Calendar.YEAR),
+                      calendar.get(Calendar.MONTH),
+                      calendar.get(Calendar.DAY_OF_MONTH),
+                      0,
+                      0,
+                      0
+                  )
+                  return utc.timeInMillis
+              }
+
+              fun selectedUtcToLocalCalendar(millis: Long): Calendar {
+                  val utc = Calendar.getInstance(
+                      TimeZone.getTimeZone("UTC")
+                  ).apply {
+                      timeInMillis = millis
+                  }
+
+                  return Calendar.getInstance().apply {
+                      set(
+                          utc.get(Calendar.YEAR),
+                          utc.get(Calendar.MONTH),
+                          utc.get(Calendar.DAY_OF_MONTH),
+                          0,
+                          0,
+                          0
+                      )
+                      set(Calendar.MILLISECOND, 0)
+                  }
+              }
+
+              val initialCalendar = remember(reminder) {
+                  Calendar.getInstance().apply {
                       if (reminder > 0L) {
                           timeInMillis = reminder
                       }
                   }
+              }
 
-                  DatePickerDialog(
-                      context,
-                      { _, year, month, day ->
-                          val selected = Calendar.getInstance().apply {
+              val datePickerState = rememberDatePickerState(
+                  initialSelectedDateMillis = localDateToUtcMillis(
+                      initialCalendar
+                  )
+              )
+
+              val timePickerState = rememberTimePickerState(
+                  initialHour = initialCalendar.get(Calendar.HOUR_OF_DAY),
+                  initialMinute = initialCalendar.get(Calendar.MINUTE),
+                  is24Hour = true
+              )
+
+              fun openDatePicker() {
+                  datePickerState.selectedDateMillis =
+                      localDateToUtcMillis(
+                          Calendar.getInstance().apply {
                               if (reminder > 0L) {
                                   timeInMillis = reminder
                               }
-                              set(Calendar.YEAR, year)
-                              set(Calendar.MONTH, month)
-                              set(Calendar.DAY_OF_MONTH, day)
                           }
-
-                          TimePickerDialog(
-                              context,
-                              { _, hour, minute ->
-                                  selected.set(
-                                      Calendar.HOUR_OF_DAY,
-                                      hour
-                                  )
-                                  selected.set(
-                                      Calendar.MINUTE,
-                                      minute
-                                  )
-                                  selected.set(
-                                      Calendar.SECOND,
-                                      0
-                                  )
-                                  selected.set(
-                                      Calendar.MILLISECOND,
-                                      0
-                                  )
-                                  reminder = selected.timeInMillis
-                              },
-                              calendar.get(Calendar.HOUR_OF_DAY),
-                              calendar.get(Calendar.MINUTE),
-                              true
-                          ).show()
-                      },
-                      calendar.get(Calendar.YEAR),
-                      calendar.get(Calendar.MONTH),
-                      calendar.get(Calendar.DAY_OF_MONTH)
-                  ).show()
+                      )
+                  showDatePicker = true
               }
 
               AlertDialog(
@@ -1485,16 +1712,128 @@ jobs:
                       }
                   }
               )
+
+              if (showDatePicker) {
+                  DatePickerDialog(
+                      onDismissRequest = {
+                          showDatePicker = false
+                      },
+                      confirmButton = {
+                          TextButton(
+                              onClick = {
+                                  showDatePicker = false
+                                  showTimePicker = true
+                              }
+                          ) {
+                              Text("Далее")
+                          }
+                      },
+                      dismissButton = {
+                          TextButton(
+                              onClick = {
+                                  showDatePicker = false
+                              }
+                          ) {
+                              Text("Отмена")
+                          }
+                      }
+                  ) {
+                      DatePicker(
+                          state = datePickerState,
+                          showModeToggle = true
+                      )
+                  }
+              }
+
+              if (showTimePicker) {
+                  AlertDialog(
+                      onDismissRequest = {
+                          showTimePicker = false
+                      },
+                      title = {
+                          Text("Выбери время")
+                      },
+                      text = {
+                          Column(
+                              horizontalAlignment = Alignment.CenterHorizontally,
+                              verticalArrangement =
+                                  Arrangement.spacedBy(12.dp)
+                          ) {
+                              Text(
+                                  "Укажи часы и минуты",
+                                  color = MaterialTheme.colorScheme
+                                      .onSurfaceVariant
+                              )
+                              TimePicker(
+                                  state = timePickerState
+                              )
+                          }
+                      },
+                      confirmButton = {
+                          TextButton(
+                              onClick = {
+                                  val selectedMillis =
+                                      datePickerState.selectedDateMillis
+
+                                  if (selectedMillis != null) {
+                                      val selected =
+                                          selectedUtcToLocalCalendar(
+                                              selectedMillis
+                                          )
+
+                                      selected.set(
+                                          Calendar.HOUR_OF_DAY,
+                                          timePickerState.hour
+                                      )
+                                      selected.set(
+                                          Calendar.MINUTE,
+                                          timePickerState.minute
+                                      )
+                                      selected.set(
+                                          Calendar.SECOND,
+                                          0
+                                      )
+                                      selected.set(
+                                          Calendar.MILLISECOND,
+                                          0
+                                      )
+
+                                      reminder = selected.timeInMillis
+                                  }
+
+                                  showTimePicker = false
+                              }
+                          ) {
+                              Text("Готово")
+                          }
+                      },
+                      dismissButton = {
+                          TextButton(
+                              onClick = {
+                                  showTimePicker = false
+                              }
+                          ) {
+                              Text("Отмена")
+                          }
+                      }
+                  )
+              }
           }
           EOF
 
       - name: Build APK
         run: gradle --no-daemon --stacktrace assembleDebug
 
+      - name: Rename APK
+        shell: bash
+        run: |
+          mkdir -p release
+          cp app/build/outputs/apk/debug/app-debug.apk "release/zametki (2.1.1).apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Notes-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: release/zametki (2.1.1).apk
           if-no-files-found: error
           retention-days: 14
