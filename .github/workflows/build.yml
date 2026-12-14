@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.android/notes-debug.keystore
-          key: notes-debug-signing-key-v1
+          key: notes-debug-signing-key-v2
 
       - name: Create stable signing key if missing
         shell: bash
@@ -57,7 +57,7 @@ jobs:
               -keystore "$HOME/.android/notes-debug.keystore" \
               -storepass "notes-debug-store-password" \
               -alias "notes" \
-              -keypass "notes-debug-key-password" \
+              -keypass "notes-debug-store-password" \
               -keyalg RSA \
               -keysize 2048 \
               -validity 10000 \
@@ -164,7 +164,7 @@ jobs:
                       )
                       storePassword = "notes-debug-store-password"
                       keyAlias = "notes"
-                      keyPassword = "notes-debug-key-password"
+                      keyPassword = "notes-debug-store-password"
                   }
               }
 
