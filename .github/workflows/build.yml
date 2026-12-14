@@ -41,6 +41,31 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Restore stable signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/notes-debug.keystore
+          key: notes-debug-signing-key-v1
+
+      - name: Create stable signing key if missing
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+
+          if [ ! -f "$HOME/.android/notes-debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/notes-debug.keystore" \
+              -storepass "notes-debug-store-password" \
+              -alias "notes" \
+              -keypass "notes-debug-key-password" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Notes Debug,O=wrm1ks"
+          fi
+
+          echo "NOTES_KEYSTORE_PATH=$HOME/.android/notes-debug.keystore" >> "$GITHUB_ENV"
+
       - name: Check source file
         run: |
           test -f app/NotesApp.kt || {
@@ -129,6 +154,24 @@ jobs:
 
               kotlinOptions {
                   jvmTarget = "17"
+              }
+
+              signingConfigs {
+                  create("stableDebug") {
+                      storeFile = file(
+                          System.getenv("NOTES_KEYSTORE_PATH")
+                              ?: error("NOTES_KEYSTORE_PATH is missing")
+                      )
+                      storePassword = "notes-debug-store-password"
+                      keyAlias = "notes"
+                      keyPassword = "notes-debug-key-password"
+                  }
+              }
+
+              buildTypes {
+                  getByName("debug") {
+                      signingConfig = signingConfigs.getByName("stableDebug")
+                  }
               }
           }
 
