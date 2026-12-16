@@ -267,6 +267,7 @@ jobs:
                   </activity>
 
                   <receiver android:name=".ReminderReceiver" android:exported="false"/>
+                  <receiver android:name=".ReminderProbeReceiver" android:exported="false"/>
 
                   <receiver
                       android:name=".BootReceiver"
