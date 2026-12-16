@@ -176,7 +176,8 @@ object ReminderDiagnostics {
         plannedAt: Long,
         actualAt: Long,
         result: String,
-        details: String = ""
+        details: String = "",
+        persistImmediately: Boolean = false
     ) {
         try {
             val prefs = context.getSharedPreferences(
@@ -216,7 +217,13 @@ object ReminderDiagnostics {
                 })
             }
 
-            prefs.edit().putString(KEY, array.toString()).apply()
+            val editor = prefs.edit().putString(KEY, array.toString())
+            if (persistImmediately) {
+                val saved = editor.commit()
+                Log.i(TAG, "Диагностика записана синхронно: type=$type, saved=$saved")
+            } else {
+                editor.apply()
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Ошибка записи диагностики", e)
         }
@@ -650,8 +657,10 @@ class ReminderReceiver : BroadcastReceiver() {
             plannedAt = scheduledAt,
             actualAt = firedAt,
             result = "onReceive вызван",
-            details = "action=${intent.action}; extras=${intent.extras?.keySet()?.joinToString() ?: "нет"}"
+            details = "action=${intent.action}; extras=${intent.extras?.keySet()?.joinToString() ?: "нет"}",
+            persistImmediately = true
         )
+        Log.i(TAG, "REMINDER RECEIVER ENTERED: id=${id ?: "UNKNOWN"}, scheduledAt=$scheduledAt")
 
         if (id == null || scheduledAt <= 0L) {
             Log.e(TAG, "Receiver вызван без корректных данных")
