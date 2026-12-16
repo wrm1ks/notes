@@ -642,6 +642,17 @@ class ReminderReceiver : BroadcastReceiver() {
         val id = intent.getStringExtra("id")
         val scheduledAt = intent.getLongExtra("scheduled_at", -1L)
 
+        // Фиксируем сам вход в Receiver до любых проверок и ранних выходов.
+        ReminderDiagnostics.add(
+            context = context,
+            type = "Вход в Receiver",
+            id = id ?: "UNKNOWN",
+            plannedAt = scheduledAt,
+            actualAt = firedAt,
+            result = "onReceive вызван",
+            details = "action=${intent.action}; extras=${intent.extras?.keySet()?.joinToString() ?: "нет"}"
+        )
+
         if (id == null || scheduledAt <= 0L) {
             Log.e(TAG, "Receiver вызван без корректных данных")
             return
