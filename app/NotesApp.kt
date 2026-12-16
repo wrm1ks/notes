@@ -348,7 +348,7 @@ fun createChannel(context: Context) {
     }
 }
 
-fun reminderPendingIntent(context: Context, note: Note): PendingIntent {
+private fun legacyReminderPendingIntent(context: Context, note: Note): PendingIntent {
     val intent = Intent(context, ReminderReceiver::class.java)
         .putExtra("id", note.id)
         .putExtra("scheduled_at", note.reminder)
@@ -356,6 +356,21 @@ fun reminderPendingIntent(context: Context, note: Note): PendingIntent {
     return PendingIntent.getBroadcast(
         context,
         note.id.hashCode(),
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+}
+
+fun reminderPendingIntent(context: Context, note: Note): PendingIntent {
+    val intent = Intent(context, ReminderReceiver::class.java)
+        .setAction("com.wrm1ks.notes.REMINDER")
+        .setData(Uri.parse("notes-reminder://${Uri.encode(note.id)}"))
+        .putExtra("id", note.id)
+        .putExtra("scheduled_at", note.reminder)
+
+    return PendingIntent.getBroadcast(
+        context,
+        0,
         intent,
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
@@ -473,9 +488,13 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
 
 fun cancelReminder(context: Context, note: Note) {
     val alarm = context.getSystemService(AlarmManager::class.java)
-    alarm.cancel(reminderPendingIntent(context, note))
 
-    Log.i(TAG, "Напоминание отменено. id=${note.id}")
+    // Отменяем и новый уникальный PendingIntent, и старый формат
+    // (hashCode без data URI), чтобы не оставить старые будильники после обновления.
+    alarm.cancel(reminderPendingIntent(context, note))
+    alarm.cancel(legacyReminderPendingIntent(context, note))
+
+    Log.i(TAG, "Напоминание отменено (новый и legacy PendingIntent). id=${note.id}")
 
     ReminderDiagnostics.add(
         context,
