@@ -434,8 +434,11 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
     )
 
     val scheduled = try {
-        alarm.setAlarmClock(
-            AlarmManager.AlarmClockInfo(note.reminder, showIntent),
+        // Используем тот же механизм, который подтвердил доставку
+        // после удаления приложения из списка недавних.
+        alarm.setExactAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP,
+            note.reminder,
             pendingIntent
         )
 
@@ -465,7 +468,7 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
         } else {
             "Ошибка планирования"
         },
-        details = "Тип: setAlarmClock; точные будильники: ${hasExactAlarmPermission(context)}"
+        details = "Тип: setExactAndAllowWhileIdle; точные будильники: ${hasExactAlarmPermission(context)}"
     )
 
     // Независимый диагностический сигнал: отдельный BroadcastReceiver и PendingIntent.
