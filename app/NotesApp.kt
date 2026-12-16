@@ -376,6 +376,20 @@ fun reminderPendingIntent(context: Context, note: Note): PendingIntent {
     )
 }
 
+fun reminderProbePendingIntent(context: Context, note: Note): PendingIntent {
+    val intent = Intent(context, ReminderProbeReceiver::class.java)
+        .setAction("com.wrm1ks.notes.REMINDER_PROBE")
+        .setData(Uri.parse("notes-reminder-probe://" + Uri.encode(note.id)))
+        .putExtra("id", note.id)
+        .putExtra("scheduled_at", note.reminder)
+
+    return PendingIntent.getBroadcast(
+        context,
+        1,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+}
 fun hasExactAlarmPermission(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
 
@@ -454,6 +468,35 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
             pendingIntent
         )
 
+        // Диагностический дубль: тот же момент времени, другой механизм и отдельный Receiver.
+        try {
+            alarm.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                note.reminder,
+                reminderProbePendingIntent(context, note)
+            )
+            ReminderDiagnostics.add(
+                context = context,
+                type = "Пробное планирование",
+                id = note.id,
+                plannedAt = note.reminder,
+                actualAt = System.currentTimeMillis(),
+                result = "Независимый setExactAndAllowWhileIdle установлен",
+                details = "Отдельный ReminderProbeReceiver"
+            )
+        } catch (probeError: Exception) {
+            Log.e(TAG, "Не удалось установить пробный будильник", probeError)
+            ReminderDiagnostics.add(
+                context = context,
+                type = "Ошибка пробного планирования",
+                id = note.id,
+                plannedAt = note.reminder,
+                actualAt = System.currentTimeMillis(),
+                result = probeError.toString(),
+                details = "setExactAndAllowWhileIdle"
+            )
+        }
+
         Log.i(
             TAG,
             "Будильник запланирован через setAlarmClock. " +
@@ -492,6 +535,7 @@ fun cancelReminder(context: Context, note: Note) {
     // Отменяем и новый уникальный PendingIntent, и старый формат
     // (hashCode без data URI), чтобы не оставить старые будильники после обновления.
     alarm.cancel(reminderPendingIntent(context, note))
+    alarm.cancel(reminderProbePendingIntent(context, note))
     alarm.cancel(legacyReminderPendingIntent(context, note))
 
     Log.i(TAG, "Напоминание отменено (новый и legacy PendingIntent). id=${note.id}")
