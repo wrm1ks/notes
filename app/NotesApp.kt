@@ -344,6 +344,7 @@ fun createChannel(context: Context) {
 fun reminderPendingIntent(context: Context, note: Note): PendingIntent {
     val intent = Intent(context, ReminderReceiver::class.java)
         .putExtra("id", note.id)
+        .putExtra("scheduled_at", note.reminder)
 
     return PendingIntent.getBroadcast(
         context,
@@ -415,17 +416,26 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
     val alarm = context.getSystemService(AlarmManager::class.java)
     val pendingIntent = reminderPendingIntent(context, note)
 
+    val showIntent = PendingIntent.getActivity(
+        context,
+        note.id.hashCode() xor 0x5A5A5A5A,
+        Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+        },
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
     val scheduled = try {
-        alarm.setExactAndAllowWhileIdle(
-            AlarmManager.RTC_WAKEUP,
-            note.reminder,
+        alarm.setAlarmClock(
+            AlarmManager.AlarmClockInfo(note.reminder, showIntent),
             pendingIntent
         )
 
         Log.i(
             TAG,
-            "Запланировано. id=${note.id}, target=${note.reminder}, " +
-                "now=$now, delayMs=${note.reminder - now}"
+            "Будильник запланирован через setAlarmClock. " +
+                "id=${note.id}, target=${note.reminder}, now=$now"
         )
 
         true
@@ -448,7 +458,7 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
         } else {
             "Ошибка планирования"
         },
-        details = "Точные будильники: ${hasExactAlarmPermission(context)}"
+        details = "Тип: setAlarmClock; точные будильники: ${hasExactAlarmPermission(context)}"
     )
 
     return scheduled
@@ -564,18 +574,36 @@ fun restoreReminders(context: Context) {
         scheduleReminder(context, note)
     }
 }
-
 class MainActivity : ComponentActivity() {
+    private var exactAlarmPermissionWasGranted = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         createChannel(this)
+
+        exactAlarmPermissionWasGranted =
+            hasExactAlarmPermission(this)
+
         restoreReminders(this)
+
         setContent { NotesApp() }
     }
 
     override fun onResume() {
         super.onResume()
-        restoreReminders(this)
+
+        val permissionNowGranted =
+            hasExactAlarmPermission(this)
+
+        if (
+            permissionNowGranted &&
+            !exactAlarmPermissionWasGranted
+        ) {
+            restoreReminders(this)
+        }
+
+        exactAlarmPermissionWasGranted = permissionNowGranted
     }
 
     fun openExactAlarmSettings() {
@@ -612,9 +640,10 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val firedAt = System.currentTimeMillis()
         val id = intent.getStringExtra("id")
+        val scheduledAt = intent.getLongExtra("scheduled_at", -1L)
 
-        if (id == null) {
-            Log.e(TAG, "Receiver вызван без id. firedAt=$firedAt")
+        if (id == null || scheduledAt <= 0L) {
+            Log.e(TAG, "Receiver вызван без корректных данных")
             return
         }
 
@@ -628,7 +657,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 context,
                 "Ошибка Receiver",
                 id,
-                0L,
+                scheduledAt,
                 firedAt,
                 "Заметка не найдена"
             )
@@ -638,14 +667,14 @@ class ReminderReceiver : BroadcastReceiver() {
 
         val note = notes[index]
 
-        if (note.trashed || note.reminder == 0L) {
+        if (note.trashed || note.reminder <= 0L) {
             Log.w(TAG, "Заметка в корзине или напоминание отключено. id=$id")
 
             ReminderDiagnostics.add(
                 context,
                 "Receiver",
                 id,
-                note.reminder,
+                scheduledAt,
                 firedAt,
                 "Заметка в корзине или напоминание отключено"
             )
@@ -653,11 +682,32 @@ class ReminderReceiver : BroadcastReceiver() {
             return
         }
 
-        val lateness = firedAt - note.reminder
+        // Не даём старому сигналу отправить лишнее уведомление.
+        if (note.reminder != scheduledAt) {
+            Log.w(
+                TAG,
+                "Устаревший сигнал пропущен: id=$id, " +
+                    "signalAt=$scheduledAt, currentAt=${note.reminder}"
+            )
+
+            ReminderDiagnostics.add(
+                context = context,
+                type = "Устаревший сигнал",
+                id = id,
+                plannedAt = scheduledAt,
+                actualAt = firedAt,
+                result = "Пропущен",
+                details = "В заметке уже установлено другое время"
+            )
+
+            return
+        }
+
+        val lateness = firedAt - scheduledAt
 
         Log.i(
             TAG,
-            "RECEIVER FIRED. id=$id, target=${note.reminder}, " +
+            "RECEIVER FIRED. id=$id, target=$scheduledAt, " +
                 "actual=$firedAt, latenessMs=$lateness, " +
                 "latenessSeconds=${lateness / 1000}"
         )
@@ -666,7 +716,7 @@ class ReminderReceiver : BroadcastReceiver() {
             context = context,
             type = "Запуск Receiver",
             id = id,
-            plannedAt = note.reminder,
+            plannedAt = scheduledAt,
             actualAt = firedAt,
             result = "Receiver запущен",
             details = "Задержка запуска относительно планового времени"
@@ -730,7 +780,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     context = context,
                     type = "Отправка уведомления",
                     id = id,
-                    plannedAt = note.reminder,
+                    plannedAt = scheduledAt,
                     actualAt = sentAt,
                     result = "Передано системе Android"
                 )
@@ -741,7 +791,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     context = context,
                     type = "Отправка уведомления",
                     id = id,
-                    plannedAt = note.reminder,
+                    plannedAt = scheduledAt,
                     actualAt = System.currentTimeMillis(),
                     result = "Ошибка",
                     details = e.toString()
@@ -754,7 +804,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 context = context,
                 type = "Отправка уведомления",
                 id = id,
-                plannedAt = note.reminder,
+                plannedAt = scheduledAt,
                 actualAt = System.currentTimeMillis(),
                 result = "Нет разрешения на уведомления"
             )
@@ -1708,7 +1758,6 @@ fun ReminderDiagnosticsDialog(
         }
     )
 }
-
 // ============================================================
 // РЕДАКТОР ЗАМЕТКИ
 // ============================================================
