@@ -22,6 +22,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
+import androidx.work.workDataOf
+import java.util.concurrent.TimeUnit
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -454,6 +460,17 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
         false
     }
 
+    // Backup delivery path: WorkManager survives process death and OEM alarm quirks.
+    val fallback = OneTimeWorkRequestBuilder<ReminderFallbackWorker>()
+        .setInitialDelay((note.reminder - System.currentTimeMillis()).coerceAtLeast(0L), TimeUnit.MILLISECONDS)
+        .setInputData(workDataOf("id" to note.id, "scheduled_at" to note.reminder))
+        .build()
+    WorkManager.getInstance(context).enqueueUniqueWork(
+        "reminder_fallback_${note.id}",
+        androidx.work.ExistingWorkPolicy.REPLACE,
+        fallback
+    )
+
     ReminderDiagnostics.add(
         context = context,
         type = "Планирование",
@@ -472,6 +489,7 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
 }
 
 fun cancelReminder(context: Context, note: Note) {
+    WorkManager.getInstance(context).cancelUniqueWork("reminder_fallback_${note.id}")
     val alarm = context.getSystemService(AlarmManager::class.java)
     alarm.cancel(reminderPendingIntent(context, note))
 
@@ -860,6 +878,70 @@ class ReminderProbeReceiver : BroadcastReceiver() {
             details = "Независимый приёмник; action=${intent.action}",
             persistImmediately = true
         )
+    }
+}
+
+class ReminderFallbackWorker(
+    context: Context,
+    params: WorkerParameters
+) : Worker(context, params) {
+    override fun doWork(): Result {
+        val id = inputData.getString("id") ?: return Result.failure()
+        val scheduledAt = inputData.getLong("scheduled_at", -1L)
+        if (scheduledAt <= 0L) return Result.failure()
+
+        val notes = NotesStore.load(applicationContext).toMutableList()
+        val index = notes.indexOfFirst { it.id == id }
+        if (index < 0) return Result.success()
+
+        val note = notes[index]
+        // AlarmManager may already have delivered the reminder. Ignore stale fallback work.
+        if (note.trashed || note.reminder != scheduledAt) return Result.success()
+
+        val now = System.currentTimeMillis()
+        ReminderDiagnostics.add(
+            applicationContext, "Резервный Worker", id, scheduledAt, now,
+            "WorkManager запущен", "Резервная доставка напоминания"
+        )
+
+        createChannel(applicationContext)
+        val allowed = Build.VERSION.SDK_INT < 33 ||
+            applicationContext.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+
+        if (allowed) {
+            val openIntent = Intent(applicationContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val contentIntent = PendingIntent.getActivity(
+                applicationContext, note.id.hashCode(), openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = Notification.Builder(applicationContext, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle(note.title.ifBlank { "Напоминание" })
+                .setContentText(note.body.ifBlank { "Пора открыть заметку" })
+                .setContentIntent(contentIntent)
+                .setAutoCancel(true)
+                .build()
+            applicationContext.getSystemService(NotificationManager::class.java)
+                .notify(id.hashCode(), notification)
+            ReminderDiagnostics.add(
+                applicationContext, "Резервное уведомление", id, scheduledAt,
+                System.currentTimeMillis(), "Передано системе Android"
+            )
+        } else {
+            ReminderDiagnostics.add(
+                applicationContext, "Резервное уведомление", id, scheduledAt,
+                System.currentTimeMillis(), "Нет разрешения на уведомления"
+            )
+        }
+
+        val next = calculateNextReminder(note, now)
+        notes[index] = note.copy(reminder = next)
+        NotesStore.save(applicationContext, notes)
+        if (next > System.currentTimeMillis()) scheduleReminder(applicationContext, notes[index])
+        return Result.success()
     }
 }
 
