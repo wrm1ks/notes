@@ -41,31 +41,33 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Restore stable signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/notes-debug.keystore
-          key: notes-debug-signing-key-v2
-
-      - name: Create stable signing key if missing
+      - name: Restore permanent signing key from GitHub Secrets
         shell: bash
+        env:
+          NOTES_KEYSTORE_BASE64: ${{ secrets.NOTES_KEYSTORE_BASE64 }}
+          NOTES_KEYSTORE_PASSWORD: ${{ secrets.NOTES_KEYSTORE_PASSWORD }}
+          NOTES_KEY_ALIAS: ${{ secrets.NOTES_KEY_ALIAS }}
+          NOTES_KEY_PASSWORD: ${{ secrets.NOTES_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          for name in NOTES_KEYSTORE_BASE64 NOTES_KEYSTORE_PASSWORD NOTES_KEY_ALIAS NOTES_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+
           mkdir -p "$HOME/.android"
+          KEYSTORE_PATH="$HOME/.android/notes-release.jks"
+          printf '%s' "$NOTES_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          keytool -list -keystore "$KEYSTORE_PATH" -storepass "$NOTES_KEYSTORE_PASSWORD" -alias "$NOTES_KEY_ALIAS" >/dev/null
 
-          if [ ! -f "$HOME/.android/notes-debug.keystore" ]; then
-            keytool -genkeypair -v \
-              -keystore "$HOME/.android/notes-debug.keystore" \
-              -storepass "notes-debug-store-password" \
-              -alias "notes" \
-              -keypass "notes-debug-store-password" \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Notes Debug,O=wrm1ks"
-          fi
-
-          echo "NOTES_KEYSTORE_PATH=$HOME/.android/notes-debug.keystore" >> "$GITHUB_ENV"
-
+          {
+            echo "NOTES_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "NOTES_KEYSTORE_PASSWORD=$NOTES_KEYSTORE_PASSWORD"
+            echo "NOTES_KEY_ALIAS=$NOTES_KEY_ALIAS"
+            echo "NOTES_KEY_PASSWORD=$NOTES_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
       - name: Check source file
         run: |
           test -f app/NotesApp.kt || {
@@ -162,9 +164,12 @@ jobs:
                           System.getenv("NOTES_KEYSTORE_PATH")
                               ?: error("NOTES_KEYSTORE_PATH is missing")
                       )
-                      storePassword = "notes-debug-store-password"
-                      keyAlias = "notes"
-                      keyPassword = "notes-debug-store-password"
+                      storePassword = System.getenv("NOTES_KEYSTORE_PASSWORD")
+                          ?: error("NOTES_KEYSTORE_PASSWORD is missing")
+                      keyAlias = System.getenv("NOTES_KEY_ALIAS")
+                          ?: error("NOTES_KEY_ALIAS is missing")
+                      keyPassword = System.getenv("NOTES_KEY_PASSWORD")
+                          ?: error("NOTES_KEY_PASSWORD is missing")
                   }
               }
 
