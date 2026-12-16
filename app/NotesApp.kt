@@ -468,6 +468,39 @@ fun scheduleReminder(context: Context, note: Note): Boolean {
         details = "Тип: setAlarmClock; точные будильники: ${hasExactAlarmPermission(context)}"
     )
 
+    // Независимый диагностический сигнал: отдельный BroadcastReceiver и PendingIntent.
+    if (scheduled) {
+        try {
+            val probeIntent = Intent(context, ReminderProbeReceiver::class.java)
+                .putExtra("id", note.id)
+                .putExtra("scheduled_at", note.reminder)
+            val probePendingIntent = PendingIntent.getBroadcast(
+                context,
+                note.id.hashCode() xor 0x13572468,
+                probeIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            alarm.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                note.reminder,
+                probePendingIntent
+            )
+            Log.i(TAG, "Диагностический сигнал запланирован: id=${note.id}")
+            ReminderDiagnostics.add(
+                context, "Пробный сигнал запланирован", note.id,
+                note.reminder, System.currentTimeMillis(),
+                "Успешно", "Отдельный ReminderProbeReceiver; setExactAndAllowWhileIdle"
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Не удалось запланировать пробный сигнал", e)
+            ReminderDiagnostics.add(
+                context, "Ошибка пробного сигнала", note.id,
+                note.reminder, System.currentTimeMillis(),
+                e.javaClass.simpleName, e.message ?: ""
+            )
+        }
+    }
+
     return scheduled
 }
 
@@ -840,6 +873,26 @@ class ReminderReceiver : BroadcastReceiver() {
         if (next > System.currentTimeMillis()) {
             scheduleReminder(context, notes[index])
         }
+    }
+}
+
+class ReminderProbeReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val firedAt = System.currentTimeMillis()
+        val id = intent.getStringExtra("id") ?: "UNKNOWN"
+        val scheduledAt = intent.getLongExtra("scheduled_at", -1L)
+
+        Log.i(TAG, "REMINDER PROBE RECEIVER ENTERED: id=$id, scheduledAt=$scheduledAt")
+        ReminderDiagnostics.add(
+            context = context,
+            type = "Пробный Receiver",
+            id = id,
+            plannedAt = scheduledAt,
+            actualAt = firedAt,
+            result = "onReceive вызван",
+            details = "Независимый приёмник; action=${intent.action}",
+            persistImmediately = true
+        )
     }
 }
 
